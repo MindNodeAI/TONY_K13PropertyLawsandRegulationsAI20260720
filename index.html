@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>物業法令總匯查詢 AI 助理</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'Noto Sans TC', 'sans-serif'] },
+                    colors: {
+                        primary: '#1e3a8a',
+                        secondary: '#0d9488',
+                        warning: '#d97706',
+                        danger: '#dc2626',
+                        surface: '#f8fafc',
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        body { font-family: 'Inter', 'Noto Sans TC', sans-serif; background-color: #f1f5f9; }
+        .hidden-view { display: none !important; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .spinner {
+            border: 3px solid rgba(255,255,255,0.3); border-radius: 50%;
+            border-top: 3px solid #ffffff; width: 24px; height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .animation-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="text-slate-800 antialiased overflow-hidden h-screen w-screen relative">
+
+    <!-- 全域載入動畫 -->
+    <div id="global-loader" class="hidden-view fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex flex-col justify-center items-center transition-opacity">
+        <div class="spinner text-white mb-4" style="width: 40px; height: 40px;"></div>
+        <p id="loader-text" class="text-white font-medium text-lg tracking-wide">處理中...</p>
+    </div>
+
+    <!-- Toast 訊息容器 -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[9998] flex flex-col gap-2 w-80 pointer-events-none"></div>
+
+    <!-- 刪除確認 Modal (取代預設 confirm) -->
+    <div id="delete-confirm-modal" class="hidden-view fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex justify-center items-center transition-opacity">
+        <div class="bg-white rounded-xl shadow-2xl w-80 overflow-hidden animation-fade-in text-center p-6">
+            <div class="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
+                <i class="fa-solid fa-triangle-exclamation text-3xl text-red-600"></i>
+            </div>
+            <h3 class="font-bold text-lg text-slate-800 mb-2">確定要刪除嗎？</h3>
+            <p class="text-sm text-slate-500 mb-6">此案件紀錄將從雲端永久刪除，無法復原。</p>
+            <div class="flex gap-3 justify-center">
+                <button onclick="document.getElementById('delete-confirm-modal').classList.add('hidden-view')" class="px-4 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg text-sm font-medium transition-colors w-full">取消</button>
+                <button id="btn-confirm-delete" class="px-4 py-2 bg-red-600 text-white hover:bg-red-700 rounded-lg text-sm font-medium shadow transition-colors w-full">確定刪除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 管理員操作 Modal -->
+    <div id="admin-modal" class="hidden-view fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex justify-center items-center transition-opacity">
+        <div class="bg-white rounded-xl shadow-2xl w-96 overflow-hidden animation-fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <h3 class="font-bold text-slate-800"><i class="fa-solid fa-user-shield text-primary mr-2"></i>變更會員權限</h3>
+                <button onclick="window.closeAdminModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <p class="text-xs text-slate-500 mb-1">正在編輯會員：</p>
+                    <p id="admin-modal-name" class="font-bold text-slate-800"></p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">系統角色 (Role)</label>
+                    <select id="admin-modal-role" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none">
+                        <!-- 選項由 JS 動態產生 -->
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">帳號狀態 (Status)</label>
+                    <select id="admin-modal-status" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none">
+                        <!-- 選項由 JS 動態產生 -->
+                    </select>
+                </div>
+            </div>
+            <div class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-3">
+                <button onclick="window.closeAdminModal()" class="px-4 py-2 text-slate-600 bg-slate-200 hover:bg-slate-300 rounded-lg text-sm font-medium transition-colors">取消</button>
+                <button id="btn-save-admin-changes" class="px-4 py-2 bg-primary text-white hover:bg-blue-800 rounded-lg text-sm font-medium shadow transition-colors flex items-center gap-2">儲存變更</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 會員註冊與登入閘門 (Auth Gate) -->
+    <div id="auth-gate" class="absolute inset-0 z-50 flex bg-white">
+        <!-- 左側表單區 -->
+        <div class="w-full lg:w-1/2 flex flex-col justify-center items-center p-8 lg:p-24 overflow-y-auto">
+            <div class="w-full max-w-md">
+                <div class="text-center mb-10">
+                    <img src="https://i.postimg.cc/fT2sQW09/1.png" alt="Logo" class="w-20 h-20 mx-auto mb-4 object-contain rounded-2xl shadow-lg shadow-primary/20 bg-white p-1">
+                    <h1 class="text-3xl font-bold text-slate-900 mb-2">物業法令 AI 助理</h1>
+                    <p class="text-slate-500">有法源、有日期、可驗證、能行動</p>
+                </div>
+
+                <!-- 登入表單 -->
+                <form id="login-form" class="space-y-5 transition-all duration-300">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">電子郵件</label>
+                        <div class="relative">
+                            <i class="fa-regular fa-envelope absolute left-3 top-3 text-slate-400"></i>
+                            <input type="email" id="login-email" required class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all" placeholder="name@example.com">
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="block text-sm font-medium text-slate-700">密碼</label>
+                            <a href="#" id="show-forgot-from-login" class="text-xs text-primary hover:underline">忘記密碼？</a>
+                        </div>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-3 top-3 text-slate-400"></i>
+                            <input type="password" id="login-password" required class="w-full pl-10 pr-10 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all" placeholder="••••••••">
+                            <button type="button" class="toggle-password absolute right-3 top-2.5 text-slate-400 hover:text-slate-600" data-target="login-password">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-primary text-white rounded-lg font-medium hover:bg-blue-800 transition-colors shadow-lg shadow-primary/30 flex justify-center items-center gap-2">
+                        登入系統 <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                    <div class="text-center mt-6 text-sm text-slate-600">
+                        還沒有帳號？ <a href="#" id="show-register" class="font-medium text-primary hover:underline">立即註冊</a>
+                    </div>
+                </form>
+
+                <!-- 註冊表單 -->
+                <form id="register-form" class="space-y-4 hidden-view transition-all duration-300">
+                    <div class="bg-[#3e2e1c] text-[#eab308] p-3 rounded-lg flex items-start gap-2 text-sm border border-[#5a4325] shadow-inner mb-2">
+                        <i class="fa-solid fa-triangle-exclamation mt-0.5"></i>
+                        <p class="font-medium tracking-wide">溫馨提醒：註冊確認信有時會跑到「垃圾郵件匣」，請記得前往確認唷！</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">真實姓名 <span class="text-red-500">*</span></label>
+                        <input type="text" id="reg-name" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none" placeholder="您的全名">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">公司或社區名稱 (選填)</label>
+                        <input type="text" id="reg-community" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none" placeholder="例如：幸福社區管委會">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">電子郵件 <span class="text-red-500">*</span></label>
+                        <input type="email" id="reg-email" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">密碼 (至少6碼) <span class="text-red-500">*</span></label>
+                        <div class="relative">
+                            <input type="password" id="reg-password" required minlength="6" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none">
+                            <button type="button" class="toggle-password absolute right-3 top-2.5 text-slate-400 hover:text-slate-600" data-target="reg-password">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">身分類別 <span class="text-red-500">*</span></label>
+                        <select id="reg-identity" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none bg-white">
+                            <option value="">請選擇</option>
+                            <option value="TONY老師學員">TONY老師學員</option>
+                            <option value="物業管理從業人員">物業管理從業人員</option>
+                            <option value="管理委員會成員">管理委員會成員</option>
+                            <option value="社區住戶">社區住戶</option>
+                            <option value="顧問／講師">顧問／講師</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </div>
+                    <div class="flex items-start gap-2 pt-2">
+                        <input type="checkbox" id="reg-terms" required class="mt-1 text-primary focus:ring-primary rounded">
+                        <label for="reg-terms" class="text-xs text-slate-600">我同意服務條款，並了解系統資訊僅供參考，不構成正式法律意見。</label>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-primary text-white rounded-lg font-medium hover:bg-blue-800 transition-colors shadow-md mt-4">建立帳號</button>
+                    <div class="text-center mt-4 text-sm text-slate-600">已有帳號？ <a href="#" id="show-login-from-reg" class="font-medium text-primary hover:underline">返回登入</a></div>
+                </form>
+
+                <!-- 忘記密碼表單 -->
+                <form id="forgot-form" class="space-y-5 hidden-view transition-all duration-300">
+                    <div class="text-center mb-6">
+                        <h2 class="text-xl font-bold text-slate-800">重設密碼</h2>
+                        <p class="text-sm text-slate-500 mt-2">請輸入您的註冊信箱，我們將發送密碼重設連結給您。</p>
+                    </div>
+                    
+                    <div class="bg-[#3e2e1c] text-[#eab308] p-3 rounded-lg flex items-start gap-2 text-sm border border-[#5a4325] shadow-inner mb-4">
+                        <i class="fa-solid fa-triangle-exclamation mt-0.5"></i>
+                        <p class="font-medium tracking-wide">溫馨提醒：重設信有時會跑到「垃圾郵件匣」，請記得前往確認唷！</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">電子郵件</label>
+                        <input type="email" id="forgot-email" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-secondary text-white rounded-lg font-medium hover:bg-teal-700 transition-colors shadow-md">發送重設連結</button>
+                    <div class="text-center mt-4 text-sm text-slate-600">記起密碼了？ <a href="#" id="show-login-from-forgot" class="font-medium text-primary hover:underline">返回登入</a></div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 右側形象區 (TONY顧問介紹) -->
+        <div class="hidden lg:flex w-1/2 bg-slate-900 relative overflow-hidden text-white flex-col">
+            <div class="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-primary/20 blur-3xl pointer-events-none"></div>
+            <div class="absolute bottom-0 left-0 -ml-20 -mb-20 w-80 h-80 rounded-full bg-secondary/20 blur-3xl pointer-events-none"></div>
+            
+            <div class="flex-1 flex flex-col justify-center p-16 relative z-10">
+                <h2 class="text-4xl font-bold mb-6 leading-tight">專業物業管理<br>需要精準的法源依據</h2>
+                <div class="space-y-6">
+                    <div class="flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-check text-secondary"></i></div>
+                        <div><h3 class="font-semibold text-lg">官方來源檢索</h3><p class="text-slate-400 text-sm mt-1">無法源不下結論，自動交叉比對全國法規與主管機關函釋。</p></div>
+                    </div>
+                    <div class="flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center shrink-0"><i class="fa-solid fa-shield-halved text-secondary"></i></div>
+                        <div><h3 class="font-semibold text-lg">高風險預警機制</h3><p class="text-slate-400 text-sm mt-1">自動識別訴訟、裁罰、結構安全等風險，提醒人工專業介入。</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TONY Advisor Profile -->
+            <div class="bg-white/5 border-t border-white/10 p-8 backdrop-blur-sm z-10 flex items-center gap-4">
+                <img src="https://i.postimg.cc/Gh8Zt7SX/S_56844323.jpg" alt="TONY Advisor" class="w-16 h-16 rounded-full border-2 border-slate-500 object-cover shadow-lg">
+                <div>
+                    <h4 class="font-bold text-lg flex items-center gap-2">TONY 楊文澤 老師 <span class="px-2 py-0.5 bg-secondary/80 text-[10px] rounded text-white font-normal">版權所有</span></h4>
+                    <p class="text-sm text-slate-300">資深數位行銷科技顧問 ✕ 生成式 AI 創作者</p>
+                    <p class="text-xs text-slate-400 mt-1 leading-tight">© 2026 TONY STUDIO. All Rights Reserved.<br>本系統為授課專屬教材，未經授權嚴禁私自作為商業或社區常態使用。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主程式介面 -->
+    <div id="main-app" class="hidden-view flex h-full w-full">
+        <!-- 側邊導覽列 -->
+        <aside class="w-64 bg-slate-900 text-slate-300 flex flex-col transition-all duration-300 shrink-0 shadow-2xl z-20">
+            <div class="h-16 flex items-center px-6 bg-slate-950/50 border-b border-slate-800">
+                <img src="https://i.postimg.cc/fT2sQW09/1.png" alt="Logo" class="w-7 h-7 mr-3 object-contain rounded bg-white p-0.5">
+                <span class="text-white font-bold tracking-wider">物業法令 AI</span>
+            </div>
+
+            <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1 custom-scrollbar">
+                <p class="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 mt-2">主要功能</p>
+                <a href="#" data-nav="dashboard" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-lg text-white bg-primary/20 hover:bg-slate-800 transition-colors"><i class="fa-solid fa-chart-pie w-5 text-center"></i> 首頁儀表板</a>
+                <a href="#" data-nav="new-case" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 transition-colors"><i class="fa-solid fa-magnifying-glass w-5 text-center"></i> 新增法規查詢</a>
+                <a href="#" data-nav="case-history" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 transition-colors"><i class="fa-solid fa-folder-open w-5 text-center text-amber-500"></i> 歷史案件紀錄</a>
+                <a href="#" data-nav="community-rule" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 transition-colors"><i class="fa-solid fa-building-shield w-5 text-center text-secondary"></i> 我的社區規約</a>
+                
+                <p class="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 mt-6">法規與資料庫</p>
+                <a href="#" data-nav="database-info" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 transition-colors"><i class="fa-solid fa-book-scale w-5 text-center"></i> 系統說明與法源</a>
+
+                <!-- 管理員專區 -->
+                <div id="sidebar-admin-section" class="hidden-view">
+                    <p class="px-3 text-xs font-semibold text-red-400 uppercase tracking-wider mb-2 mt-6">系統管理</p>
+                    <a href="#" data-nav="admin-panel" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 transition-colors text-slate-300"><i class="fa-solid fa-users-gear w-5 text-center text-red-400"></i> 會員權限管理</a>
+                </div>
+            </nav>
+
+            <div class="p-4 border-t border-slate-800 bg-slate-950/30">
+                <div class="flex items-center gap-3 mb-4">
+                    <div id="nav-user-avatar" class="w-10 h-10 rounded-full bg-secondary flex items-center justify-center text-white font-bold shadow-md uppercase">U</div>
+                    <div class="overflow-hidden">
+                        <p id="nav-user-name" class="text-sm font-medium text-white truncate">載入中...</p>
+                        <p id="nav-user-role" class="text-xs text-slate-400 truncate">...</p>
+                    </div>
+                </div>
+                <button id="btn-logout" class="w-full py-2 text-sm text-slate-400 hover:text-white hover:bg-slate-800 rounded-md transition-colors flex items-center justify-center gap-2 border border-slate-700">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> 登出系統
+                </button>
+            </div>
+        </aside>
+
+        <!-- 右側主要工作區 -->
+        <main class="flex-1 flex flex-col relative overflow-hidden bg-surface">
+            <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm z-10 shrink-0">
+                <h2 id="topbar-title" class="text-lg font-semibold text-slate-800">首頁儀表板</h2>
+                
+                <div class="flex items-center gap-3">
+                    <div class="relative group">
+                        <button id="btn-toggle-apikey" class="flex items-center gap-2 px-3 py-1.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-sm font-medium text-slate-700 transition-colors">
+                            <i class="fa-solid fa-key text-warning"></i> Gemini API Key 設定 <i class="fa-solid fa-chevron-down text-xs ml-1"></i>
+                        </button>
+                        
+                        <!-- 包含模型標示與綁卡警告的 API Key 區塊 -->
+                        <div id="apikey-panel" class="absolute right-0 top-full mt-2 w-96 bg-white rounded-xl shadow-xl border border-slate-100 p-5 hidden-view origin-top-right transition-all z-[100]">
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="text-sm font-bold text-slate-800">設定 Gemini API Key</h3>
+                                <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-bold tracking-wider">gemini-3.5-flash</span>
+                            </div>
+                            
+                            <!-- API Key 警告與獲取連結 -->
+                            <div class="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded-lg text-xs mb-4 shadow-inner space-y-1.5">
+                                <p class="font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Google 政策重要提醒：</p>
+                                <p class="leading-relaxed">本系統使用 Google Search 實時檢索功能以確保法源精準。依據最新規範，您的 Google AI Studio 專案<strong class="text-red-600">必須綁定信用卡 (Billing)</strong> 才能啟用此功能。未超過免費用量前不會扣款。</p>
+                                <div class="pt-1.5">
+                                    <a href="https://aistudio.google.com/app/apikey" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-amber-300 rounded hover:bg-amber-100 text-amber-900 font-medium transition-colors">
+                                        👉 點此前往取得 API Key <i class="fa-solid fa-external-link-alt text-[10px]"></i>
+                                    </a>
+                                </div>
+                            </div>
+                            
+                            <p class="text-xs text-slate-500 mb-2">金鑰僅存放於您的瀏覽器記憶體中，系統不會將其上傳至雲端資料庫。</p>
+                            
+                            <div class="relative mb-3">
+                                <input type="password" id="api-key-input" placeholder="AIzaSy..." class="w-full pr-8 pl-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                                <button type="button" class="absolute right-2 top-2 text-slate-400 hover:text-slate-600 toggle-password" data-target="api-key-input"><i class="fa-regular fa-eye"></i></button>
+                            </div>
+                            
+                            <div class="flex gap-2">
+                                <button id="btn-save-apikey" class="flex-1 bg-primary text-white text-xs py-2 rounded-md hover:bg-blue-800 transition-colors font-medium">確認儲存</button>
+                                <button id="btn-clear-apikey" class="px-3 bg-slate-100 text-slate-600 text-xs py-2 rounded-md hover:bg-slate-200 transition-colors font-medium">清除</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- 內容滾動視窗區塊 -->
+            <div class="flex-1 overflow-y-auto p-6 lg:p-8 custom-scrollbar relative" id="main-content-area">
+                
+                <!-- 視窗 1：首頁儀表板 -->
+                <div id="view-dashboard" class="view-section max-w-5xl mx-auto animation-fade-in">
+                    <div class="flex justify-between items-end mb-8">
+                        <div>
+                            <h1 class="text-2xl font-bold text-slate-800">歡迎回來，<span id="dash-user-name" class="text-primary">使用者</span></h1>
+                            <p class="text-slate-500 mt-1" id="dash-date">載入中...</p>
+                        </div>
+                        <button onclick="window.switchView('new-case')" class="px-4 py-2 bg-primary text-white rounded-lg shadow hover:bg-blue-800 transition-colors flex items-center gap-2">
+                            <i class="fa-solid fa-plus"></i> 新增法規查詢
+                        </button>
+                    </div>
+
+                    <div class="bg-blue-50 border border-blue-200 rounded-xl p-5 flex gap-4 text-blue-800 mb-8">
+                        <i class="fa-solid fa-circle-info text-xl mt-0.5"></i>
+                        <div>
+                            <h3 class="font-bold">系統安全提醒</h3>
+                            <p class="text-sm mt-1">本系統提供法規資訊檢索、案件整理及行政作業輔助，不構成正式法律意見。法規適用仍應依案件完整事實、最新法規、主管機關認定及專業人士意見為準。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 視窗 2：新增法規查詢 -->
+                <div id="view-new-case" class="view-section hidden-view max-w-4xl mx-auto animation-fade-in">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+                        <div class="bg-slate-50 px-6 py-5 border-b border-slate-200 flex justify-between items-center">
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-800">社區事件法規查詢</h2>
+                                <p class="text-sm text-slate-500 mt-1">支援上傳圖片及 PDF 檔案進行多模態 AI 解析。</p>
+                            </div>
+                        </div>
+
+                        <!-- 快速範例帶入區塊 -->
+                        <div class="px-6 py-4 border-b border-slate-200 bg-indigo-50/50">
+                            <p class="text-xs font-bold text-indigo-800 mb-2 flex items-center gap-1"><i class="fa-solid fa-bolt"></i> 一鍵帶入常見範例：</p>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="window.fillExample(1)" class="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:text-primary hover:border-primary transition-colors shadow-sm"><i class="fa-solid fa-boxes-stacked mr-1 text-warning"></i> 梯間堆放雜物</button>
+                                <button type="button" onclick="window.fillExample(2)" class="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:text-primary hover:border-primary transition-colors shadow-sm"><i class="fa-solid fa-droplet mr-1 text-blue-500"></i> 樓上漏水拒修</button>
+                                <button type="button" onclick="window.fillExample(3)" class="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:text-primary hover:border-primary transition-colors shadow-sm"><i class="fa-solid fa-file-invoice-dollar mr-1 text-emerald-500"></i> 欠繳管理費</button>
+                            </div>
+                        </div>
+
+                        <form id="case-form" class="p-6 lg:p-8 space-y-8">
+                            <!-- 基本資料 -->
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800 mb-4 border-l-4 border-primary pl-3">一、基本資料</h3>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <div class="col-span-full">
+                                        <label class="block text-sm font-medium text-slate-700 mb-1">案件標題 <span class="text-red-500">*</span></label>
+                                        <input type="text" id="case-title" required class="w-full px-4 py-2 border border-slate-300 rounded-lg" placeholder="例如：B棟8樓住戶佔用樓梯間">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 mb-1">所在縣市 <span class="text-red-500">*</span></label>
+                                        <select id="case-city" required class="w-full px-4 py-2 border border-slate-300 rounded-lg">
+                                            <option value="">請選擇</option>
+                                            <option value="基隆市">基隆市</option>
+                                            <option value="台北市">台北市</option>
+                                            <option value="新北市">新北市</option>
+                                            <option value="桃園市">桃園市</option>
+                                            <option value="新竹市">新竹市</option>
+                                            <option value="台中市">台中市</option>
+                                            <option value="台南市">台南市</option>
+                                            <option value="高雄市">高雄市</option>
+                                            <option value="其他">其他 (自行填寫)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 mb-1">事件分類 <span class="text-red-500">*</span></label>
+                                        <select id="case-category" required class="w-full px-4 py-2 border border-slate-300 rounded-lg">
+                                            <option value="">請選擇</option>
+                                            <option value="公共空間占用">公共空間占用</option>
+                                            <option value="漏水與修繕責任">漏水與修繕責任</option>
+                                            <option value="管理費與公共基金">管理費與公共基金</option>
+                                            <option value="消防與公共安全">消防與公共安全</option>
+                                            <option value="噪音與生活干擾">噪音與生活干擾</option>
+                                            <option value="停車場與車道">停車場與車道</option>
+                                            <option value="裝潢與施工管理">裝潢與施工管理</option>
+                                            <option value="其他">其他 (自行填寫)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 事件描述 -->
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800 mb-4 border-l-4 border-primary pl-3">二、事件描述</h3>
+                                <div class="space-y-4">
+                                    <textarea id="case-description" required rows="4" class="w-full px-4 py-2 border border-slate-300 rounded-lg" placeholder="請客觀描述人、事、時、地、物..."></textarea>
+                                    <textarea id="case-questions" required rows="2" class="w-full px-4 py-2 border border-slate-300 rounded-lg" placeholder="希望 AI 協助回答的問題？ 例如：管委會可以直接丟掉嗎？"></textarea>
+                                </div>
+                            </div>
+
+                            <!-- 多模態附件上傳 -->
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800 mb-4 border-l-4 border-primary pl-3">三、相關附件 (支援圖文多模態)</h3>
+                                <div class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:bg-slate-50 transition-colors relative">
+                                    <input type="file" id="case-attachments" multiple accept="image/*,application/pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                                    <div class="flex flex-col items-center pointer-events-none">
+                                        <i class="fa-solid fa-cloud-arrow-up text-3xl text-slate-400 mb-3"></i>
+                                        <span class="text-sm font-medium text-slate-700">點擊或拖曳上傳現場照片或 PDF 檔案 (支援複選)</span>
+                                        <span class="text-xs text-slate-500 mt-1">系統具備自動壓縮技術。文件與其他檔案限制單檔 5MB。</span>
+                                    </div>
+                                    <div id="attachment-list" class="mt-4 flex flex-wrap gap-2 justify-center empty:hidden relative z-20"></div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-6 border-t border-slate-200">
+                                <span class="text-xs font-semibold text-slate-400 bg-slate-100 px-2 py-1 rounded flex items-center gap-1">
+                                    <i class="fa-solid fa-microchip"></i> Powered by gemini-3.5-flash
+                                </span>
+                                <button type="submit" class="px-6 py-2.5 rounded-lg bg-primary text-white hover:bg-blue-800 font-bold shadow-lg transition-all flex items-center gap-2">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> 執行 AI 查證
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- 視窗：歷史案件紀錄 -->
+                <div id="view-case-history" class="view-section hidden-view max-w-5xl mx-auto animation-fade-in">
+                    <div class="mb-6">
+                        <h2 class="text-2xl font-bold text-slate-800">歷史案件紀錄</h2>
+                        <p class="text-slate-500 mt-1">瀏覽、檢視或刪除您過去使用 AI 查證的案件紀錄。</p>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-sm text-slate-600">
+                                        <th class="px-6 py-3 font-semibold">案件標題</th>
+                                        <th class="px-6 py-3 font-semibold w-48">事件分類</th>
+                                        <th class="px-6 py-3 font-semibold w-32">查詢日期</th>
+                                        <th class="px-6 py-3 font-semibold w-40">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-cases-tbody" class="divide-y divide-slate-200 bg-white">
+                                    <!-- 歷史資料動態載入 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 視窗 3：我的社區規約 -->
+                <div id="view-community-rule" class="view-section hidden-view max-w-4xl mx-auto animation-fade-in">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+                        <div class="bg-slate-50 px-6 py-5 border-b border-slate-200">
+                            <h2 class="text-xl font-bold text-slate-800">我的社區規約</h2>
+                            <p class="text-sm text-slate-500 mt-1">在此貼上您社區的特別規定或上傳相關檔案。AI 查證時會自動參考此處的資料並優先適用。</p>
+                        </div>
+                        <div class="p-6 lg:p-8 space-y-6">
+                            <div class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:bg-slate-50 transition-colors relative">
+                                <input type="file" id="community-rule-file" accept="image/*,application/pdf,.doc,.docx" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                                <div class="flex flex-col items-center pointer-events-none">
+                                    <i class="fa-solid fa-file-arrow-up text-3xl text-slate-400 mb-3"></i>
+                                    <span class="text-sm font-medium text-slate-700">點擊上傳社區規約、管理辦法 (PDF/Word/圖片)</span>
+                                    <span class="text-xs text-slate-500 mt-1">上傳後將儲存於雲端，AI 將自動參考內容</span>
+                                </div>
+                                <div id="rule-file-display" class="mt-4 empty:hidden relative z-20"></div>
+                            </div>
+                            
+                            <textarea id="community-rule-content" rows="10" class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none" placeholder="除了檔案，您也可以直接在此貼上重點規約文字，例如：&#10;1. 本社區禁止於走廊堆放雜物。&#10;2. 飼養寵物體重不得超過 15 公斤。"></textarea>
+                            
+                            <div class="flex justify-end">
+                                <button type="button" id="btn-save-rule" class="px-6 py-2.5 rounded-lg bg-secondary text-white hover:bg-teal-700 font-bold shadow-lg transition-all flex items-center gap-2">
+                                    <i class="fa-solid fa-hard-drive"></i> 儲存規約設定 (同步雲端)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 視窗 4：AI 查證結果顯示 -->
+                <div id="view-result" class="view-section hidden-view max-w-4xl mx-auto animation-fade-in">
+                    <div class="flex justify-between items-center mb-4">
+                        <button onclick="window.switchView('new-case')" class="text-sm text-slate-500 hover:text-primary flex items-center gap-2 transition-colors">
+                            <i class="fa-solid fa-arrow-left"></i> 返回表單
+                        </button>
+                        <button id="btn-export-word" class="px-4 py-2 bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 rounded-lg text-sm font-bold transition-colors shadow-sm flex items-center gap-2">
+                            <i class="fa-solid fa-file-word"></i> 匯出為 Word 檔 (Docx)
+                        </button>
+                    </div>
+                    
+                    <div class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden relative">
+                        <div class="h-2 bg-gradient-to-r from-primary via-secondary to-blue-400 w-full"></div>
+                        <div class="p-6 md:p-8">
+                            <div class="flex justify-between items-start mb-6">
+                                <div>
+                                    <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700 mb-3 border border-green-200">
+                                        <i class="fa-solid fa-check-circle mr-1"></i> AI 查證完成
+                                    </span>
+                                    <h2 class="text-2xl font-bold text-slate-900" id="result-title-display">案件分析報告</h2>
+                                </div>
+                            </div>
+                            <div id="result-content" class="prose prose-slate max-w-none prose-headings:text-primary prose-a:text-secondary"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 視窗 5：管理員後台 -->
+                <div id="view-admin-panel" class="view-section hidden-view max-w-6xl mx-auto animation-fade-in">
+                    <div class="flex justify-between items-end mb-6">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">系統管理員後台</h2>
+                            <p class="text-slate-500 mt-1">管理平台會員權限與匯出資料</p>
+                        </div>
+                        <button id="btn-export-csv" class="px-4 py-2 bg-emerald-600 text-white rounded-lg shadow hover:bg-emerald-700 transition-colors flex items-center gap-2">
+                            <i class="fa-solid fa-file-csv"></i> 匯出清單 (CSV)
+                        </button>
+                    </div>
+
+                    <!-- 進階搜尋與過濾面板 -->
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 mb-6 flex flex-wrap gap-4 items-end">
+                        <div class="flex-1 min-w-[240px]">
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide">關鍵字綜合查詢</label>
+                            <div class="relative">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400"></i>
+                                <input type="text" id="admin-search-text" class="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none transition-all" placeholder="姓名 / 信箱 / 身分 / 社區">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide">註冊時間 (起)</label>
+                            <input type="date" id="admin-search-date-start" class="w-36 px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none transition-all text-slate-700">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide">註冊時間 (訖)</label>
+                            <input type="date" id="admin-search-date-end" class="w-36 px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary outline-none transition-all text-slate-700">
+                        </div>
+                        <div class="flex gap-2">
+                            <button id="btn-admin-search" class="px-5 py-2 bg-slate-800 text-white rounded-lg text-sm font-bold shadow hover:bg-slate-700 transition-colors flex items-center gap-2">
+                                <i class="fa-solid fa-filter"></i> 篩選
+                            </button>
+                            <button id="btn-admin-clear-search" class="px-4 py-2 bg-slate-100 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-200 transition-colors">清除</button>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-sm text-slate-600">
+                                        <th class="px-6 py-3 font-semibold">會員名稱 / 信箱</th>
+                                        <th class="px-6 py-3 font-semibold">身分 / 社區名稱</th>
+                                        <th class="px-6 py-3 font-semibold text-center">登入次數</th>
+                                        <th class="px-6 py-3 font-semibold">系統權限</th>
+                                        <th class="px-6 py-3 font-semibold">註冊日期</th>
+                                        <th class="px-6 py-3 font-semibold">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-users-tbody" class="divide-y divide-slate-200 bg-white">
+                                    <!-- 會員資料動態載入 -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="admin-table-empty" class="hidden-view p-8 text-center text-slate-500 text-sm">
+                            找不到符合條件的會員資料。
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 視窗 6：系統說明與法源 (Database Info & Disclaimer) -->
+                <div id="view-database-info" class="view-section hidden-view max-w-4xl mx-auto animation-fade-in">
+                    <div class="mb-6">
+                        <h2 class="text-2xl font-bold text-slate-800">系統說明與法源依據</h2>
+                        <p class="text-slate-500 mt-1">了解 AI 助理的檢索範圍與使用規範</p>
+                    </div>
+
+                    <div class="space-y-6">
+                        <!-- 法源資料庫說明 -->
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                            <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center gap-3">
+                                <i class="fa-solid fa-database text-primary text-xl"></i>
+                                <h3 class="text-lg font-bold text-slate-800">AI 檢索之法源資料庫範圍</h3>
+                            </div>
+                            <div class="p-6">
+                                <p class="text-sm text-slate-600 mb-4">本系統搭載 Google Gemini 引擎，並結合 Search Grounding 實時檢索技術，確保提供的法令資訊具備時效性。AI 在分析社區事件時，會優先比對以下資料來源：</p>
+                                
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="border border-slate-200 rounded-lg p-4 bg-slate-50/50">
+                                        <h4 class="font-bold text-slate-700 flex items-center gap-2 mb-2"><i class="fa-solid fa-scale-unbalanced text-secondary"></i> 核心母法與細則</h4>
+                                        <ul class="text-sm text-slate-600 list-disc list-inside space-y-1 ml-1">
+                                            <li>公寓大廈管理條例 (現行法規)</li>
+                                            <li>公寓大廈管理條例施行細則</li>
+                                            <li>民法 (物權編、債編相關)</li>
+                                            <li>建築法與建築物公共安全檢查法規</li>
+                                        </ul>
+                                    </div>
+                                    <div class="border border-slate-200 rounded-lg p-4 bg-slate-50/50">
+                                        <h4 class="font-bold text-slate-700 flex items-center gap-2 mb-2"><i class="fa-solid fa-file-contract text-secondary"></i> 行政函釋與判例</h4>
+                                        <ul class="text-sm text-slate-600 list-disc list-inside space-y-1 ml-1">
+                                            <li>內政部國土管理署 (原營建署) 解釋函令</li>
+                                            <li>各縣市政府公寓大廈爭議事件調處基準</li>
+                                            <li>最高法院民事判決先例</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-4 p-3 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-800 flex items-start gap-3">
+                                    <i class="fa-solid fa-circle-info mt-0.5"></i>
+                                    <p><strong>優先權設定：</strong> 若您在「我的社區規約」中上傳了特定規定，系統的 AI 邏輯將設定為<strong>「規約優先適用」</strong>。在未牴觸強制性法令（如消防、結構安全）的前提下，將以貴社區的規約作為第一判斷標準。</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 免責聲明 -->
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                            <div class="bg-red-50 px-6 py-4 border-b border-red-100 flex items-center gap-3">
+                                <i class="fa-solid fa-triangle-exclamation text-red-600 text-xl"></i>
+                                <h3 class="text-lg font-bold text-red-800">法律免責聲明 (Disclaimer)</h3>
+                            </div>
+                            <div class="p-6 text-sm text-slate-600 space-y-4">
+                                <p>為了保障雙方權益，使用本「物業法令總匯查詢 AI 助理」（以下簡稱本系統）前，請務必了解並同意以下事項：</p>
+                                
+                                <ol class="list-decimal list-outside ml-4 space-y-3">
+                                    <li><strong>非正式法律意見：</strong> 本系統產出之所有分析報告、法條引用與建議，均由人工智慧（AI）語言模型運算生成，<strong>僅供初步研判、內部作業參考或行政輔助使用，不構成任何正式之法律意見、律師諮詢或行政處分之依據。</strong></li>
+                                    <li><strong>資訊準確性風險：</strong> 儘管系統已盡力連結最新網路資訊，但法令更新頻繁、函釋多如牛毛，且個案之具體事實（人、事、時、地、物）差異極大。AI 可能產生「幻覺」或援引已廢止之舊法。使用者應自行驗證 AI 引用之法條與函釋是否仍屬有效。</li>
+                                    <li><strong>最終決策責任：</strong> 對於社區之具體糾紛、裁罰、訴訟等重大決策，仍應依據最新法規，並尋求<strong>當地主管機關（如工務局、建管處）之行政認定</strong>，或委請<strong>執業律師</strong>進行專業評估。</li>
+                                    <li><strong>責任排除：</strong> 若使用者直接引用本系統之輸出內容，作為存證信函、訴狀、公告或任何對外法律行為之依據，進而造成任何直接或間接之財產損失、名譽損害或法律糾紛，本系統開發者、提供者及 TONY 楊文澤老師，均<strong>不負任何法律與損害賠償責任。</strong></li>
+                                </ol>
+                            </div>
+                        </div>
+
+                        <!-- 智慧財產權與商業授權聲明 -->
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                            <div class="bg-indigo-50 px-6 py-4 border-b border-indigo-100 flex items-center gap-3">
+                                <i class="fa-solid fa-copyright text-indigo-600 text-xl"></i>
+                                <h3 class="text-lg font-bold text-indigo-800">智慧財產權與商業授權聲明</h3>
+                            </div>
+                            <div class="p-6 text-sm text-slate-600 space-y-4 leading-relaxed">
+                                <p>本「物業法令總匯查詢 AI 助理」系統之軟體架構、介面設計、AI 提示詞工程 (Prompt Engineering) 及核心運算邏輯，均為 <strong>TONY 楊文澤老師 (TONY STUDIO)</strong> 原創開發，並受中華民國著作權法及相關智慧財產權法律保護。</p>
+                                
+                                <ul class="space-y-4 mt-4">
+                                    <li class="flex items-start gap-3">
+                                        <i class="fa-solid fa-chalkboard-user text-indigo-500 mt-1 text-lg"></i>
+                                        <div><strong class="text-slate-800">課堂專屬授權：</strong><br>本系統目前之線上版本，<strong>僅限於 TONY 老師親自授課、講座或專案輔導期間</strong>，提供給與會學員作為教學展示、體驗與實作練習之用。</div>
+                                    </li>
+                                    <li class="flex items-start gap-3">
+                                        <i class="fa-solid fa-ban text-red-500 mt-1 text-lg"></i>
+                                        <div><strong class="text-slate-800">嚴禁私自挪用：</strong><br>未經 TONY STUDIO 明確之書面授權，嚴禁任何個人、社區管理委員會、物業公司或機關團體，私自將本系統複製、破解、仿製，或直接應用於實際社區之常態性營運與對外服務。</div>
+                                    </li>
+                                    <li class="flex items-start gap-3">
+                                        <i class="fa-solid fa-handshake-angle text-emerald-600 mt-1 text-lg"></i>
+                                        <div><strong class="text-slate-800">商業合作洽詢：</strong><br>若各大社區、物管企業或相關機構，對本 AI 系統有常態性、專屬化之導入需求（如：串接貴社區專屬規約、打造內部法務 AI 助理、企業教育訓練等），<strong>必須經由與 TONY 楊文澤老師進行正式授權之商業合作</strong>。歡迎與我們聯繫洽談客製化建置方案。</div>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- 系統核心邏輯 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendEmailVerification, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, getDocs, addDoc, updateDoc, serverTimestamp, query, where, deleteDoc, increment } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+
+        // ==========================================
+        // 您的 Firebase 設定
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyA44T38fsVY1G-ypjJsm0kYbcGTVj4deHE",
+            authDomain: "k13-lawandreg-ai-assistant.firebaseapp.com",
+            projectId: "k13-lawandreg-ai-assistant",
+            storageBucket: "k13-lawandreg-ai-assistant.firebasestorage.app",
+            messagingSenderId: "213720498447",
+            appId: "1:213720498447:web:99d7bdd286ef61610c3e7a",
+            measurementId: "G-FS6M0XH172"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const storage = getStorage(app);
+
+        // ==========================================
+        // UI 輔助與視窗切換系統
+        // ==========================================
+        window.toggleLoader = (show, text = "處理中...") => {
+            const loader = document.getElementById('global-loader');
+            document.getElementById('loader-text').innerText = text;
+            show ? loader.classList.remove('hidden-view') : loader.classList.add('hidden-view');
+        };
+
+        window.showToast = (title, message, type = "success") => {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+                error: 'bg-red-50 border-red-200 text-red-800',
+                warning: 'bg-amber-50 border-amber-200 text-amber-800'
+            };
+            const icons = { success: 'fa-check-circle', error: 'fa-circle-xmark', warning: 'fa-triangle-exclamation' };
+            
+            toast.className = `flex gap-3 p-4 rounded-xl border shadow-lg animation-fade-in pointer-events-auto ${colors[type]}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type]} text-xl mt-0.5"></i>
+                <div><h4 class="font-bold text-sm">${title}</h4><p class="text-xs mt-1 opacity-90">${message}</p></div>
+                <button class="ml-auto text-current opacity-50 hover:opacity-100"><i class="fa-solid fa-xmark"></i></button>
+            `;
+            container.appendChild(toast);
+            toast.querySelector('button').onclick = () => toast.remove();
+            setTimeout(() => toast.remove(), 6000);
+        };
+
+        window.switchView = (viewId) => {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden-view'));
+            document.getElementById(`view-${viewId}`).classList.remove('hidden-view');
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-primary/20', 'text-white');
+                if(btn.dataset.nav === viewId) btn.classList.add('bg-primary/20', 'text-white');
+            });
+            document.getElementById('topbar-title').innerText = document.querySelector(`[data-nav="${viewId}"]`)?.innerText || '系統畫面';
+        };
+
+        document.querySelectorAll('.nav-btn[data-nav]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                window.switchView(btn.dataset.nav);
+                if(btn.dataset.nav === 'community-rule') loadCommunityRule();
+                if(btn.dataset.nav === 'admin-panel') loadAdminUsers();
+                if(btn.dataset.nav === 'case-history') window.loadCaseHistory();
+            });
+        });
+
+        document.querySelectorAll('.toggle-password').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const input = document.getElementById(btn.dataset.target);
+                const icon = btn.querySelector('i');
+                if(input.type === 'password') { input.type = 'text'; icon.classList.replace('fa-eye', 'fa-eye-slash'); }
+                else { input.type = 'password'; icon.classList.replace('fa-eye-slash', 'fa-eye'); }
+            });
+        });
+
+        document.getElementById('show-register').onclick = (e) => { e.preventDefault(); document.getElementById('login-form').classList.add('hidden-view'); document.getElementById('register-form').classList.remove('hidden-view'); };
+        document.getElementById('show-login-from-reg').onclick = (e) => { e.preventDefault(); document.getElementById('register-form').classList.add('hidden-view'); document.getElementById('login-form').classList.remove('hidden-view'); };
+        document.getElementById('show-forgot-from-login').onclick = (e) => { e.preventDefault(); document.getElementById('login-form').classList.add('hidden-view'); document.getElementById('forgot-form').classList.remove('hidden-view'); };
+        document.getElementById('show-login-from-forgot').onclick = (e) => { e.preventDefault(); document.getElementById('forgot-form').classList.add('hidden-view'); document.getElementById('login-form').classList.remove('hidden-view'); };
+
+        // ==========================================
+        // 範例快速帶入邏輯
+        // ==========================================
+        window.fillExample = (type) => {
+            const titleField = document.getElementById('case-title');
+            const cityField = document.getElementById('case-city');
+            const catField = document.getElementById('case-category');
+            const descField = document.getElementById('case-description');
+            const qField = document.getElementById('case-questions');
+            
+            if (type === 1) {
+                titleField.value = "住戶於逃生樓梯間長期堆放鞋櫃與腳踏車";
+                cityField.value = "新北市";
+                catField.value = "公共空間占用";
+                descField.value = "B棟7樓住戶在電梯門口與逃生樓梯間放置了大型木製鞋櫃及兩台腳踏車。管委會已經多次口頭勸導並張貼公告，但該住戶主張該區域為其「專有部分」的延伸，拒絕移除。最近消防局來做安檢時口頭警告了此事。";
+                qField.value = "1. 住戶的主張是否合法？ \n2. 管委會如果直接請清潔公司將物品丟棄，會不會有毀損罪或強制罪的問題？ \n3. 標準的合法處理流程應該是什麼？";
+            } else if (type === 2) {
+                titleField.value = "天花板嚴重漏水，樓上住戶拒絕開門檢修";
+                cityField.value = "台北市";
+                catField.value = "漏水與修繕責任";
+                descField.value = "5樓住戶主臥室天花板近期出現嚴重漏水，導致裝潢損壞並伴隨壁癌。經水電師傅初步判斷，疑似是6樓浴室管線破裂。但6樓住戶拒絕配合開門讓水電師傅進入檢修，表示「我家沒漏水，不關我的事」，並拒絕分攤修繕費用。";
+                qField.value = "1. 依照法規，6樓住戶是否有義務配合進入屋內檢查？ \n2. 如果6樓持續不開門，管委會或5樓住戶可以採取什麼法律行動？ \n3. 漏水修繕費用依法應由誰負擔？";
+            } else if (type === 3) {
+                titleField.value = "住戶積欠超過半年管理費，屢催不繳";
+                cityField.value = "桃園市";
+                catField.value = "管理費與公共基金";
+                descField.value = "C棟3樓住戶已經連續8個月未繳納社區管理費，累計欠款達24,000元。管委會總幹事已將催繳通知單投遞信箱並張貼於電梯，但住戶均置之不理。該住戶目前仍正常進出社區並使用公共設施（如健身房）。";
+                qField.value = "1. 管委會可以直接取消該住戶的電梯磁扣權限或禁止使用健身房嗎？ \n2. 針對積欠管理費，正確的法律催繳程序為何？ \n3. 何時可以向法院聲請發支付命令或訴請強制遷離？";
+            }
+            window.showToast("範例已載入", "表單內容已自動填寫完畢，您可以直接點擊下方執行查證。", "success");
+        };
+
+        // ==========================================
+        // Firebase 註冊、登入與狀態管理 (含防呆優化)
+        // ==========================================
+        const getFriendlyError = (code) => {
+            if(code === 'auth/invalid-credential') return "信箱或密碼錯誤。如果您尚未註冊，請先點擊下方『立即註冊』。";
+            if(code === 'auth/email-already-in-use') return "此信箱已經註冊過，請直接登入或使用忘記密碼。";
+            return "發生錯誤 (" + code + ")，請稍後再試。";
+        };
+
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('reg-email').value;
+            const pwd = document.getElementById('reg-password').value;
+            const name = document.getElementById('reg-name').value;
+            const idType = document.getElementById('reg-identity').value;
+            const community = document.getElementById('reg-community').value.trim();
+
+            window.toggleLoader(true, "建立帳號中...");
+            try {
+                const userCredential = await createUserWithEmailAndPassword(auth, email, pwd);
+                await sendEmailVerification(userCredential.user);
+                
+                await setDoc(doc(db, "users", userCredential.user.uid), {
+                    uid: userCredential.user.uid,
+                    email: email,
+                    realName: name,
+                    identityType: idType,
+                    company: community,
+                    role: "member", 
+                    status: "active",
+                    loginCount: 0, 
+                    createdAt: serverTimestamp()
+                });
+
+                await signOut(auth); 
+                window.showToast("註冊成功，請前往收信", "已發送驗證信至您的信箱。請點擊信中連結後再回來登入。若未收到請檢查垃圾郵件匣。", "success");
+                document.getElementById('show-login-from-reg').click();
+            } catch (error) {
+                window.showToast("註冊失敗", getFriendlyError(error.code), "error");
+            } finally {
+                window.toggleLoader(false);
+            }
+        });
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const pwd = document.getElementById('login-password').value;
+            window.toggleLoader(true, "登入驗證中...");
+            try {
+                const userCredential = await signInWithEmailAndPassword(auth, email, pwd);
+                
+                // 成功登入後，將資料庫中的 loginCount 加 1 (容錯處理，不影響主線登入)
+                try {
+                    await updateDoc(doc(db, "users", userCredential.user.uid), {
+                        loginCount: increment(1),
+                        lastLoginAt: serverTimestamp()
+                    });
+                } catch(err) {
+                    console.warn("更新登入次數統計失敗", err);
+                }
+                
+            } catch (error) {
+                window.showToast("登入失敗", getFriendlyError(error.code), "error");
+                window.toggleLoader(false); // 確保失敗時解除鎖罩
+            }
+        });
+
+        document.getElementById('forgot-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('forgot-email').value;
+            window.toggleLoader(true, "發送重設信中...");
+            try {
+                await sendPasswordResetEmail(auth, email);
+                window.showToast("已發送重設連結", "請前往您的信箱檢查密碼重設信件，包含垃圾信件匣。", "success");
+                document.getElementById('show-login-from-forgot').click();
+            } catch (error) {
+                window.showToast("發送失敗", getFriendlyError(error.code), "error");
+            } finally {
+                window.toggleLoader(false);
+            }
+        });
+
+        document.getElementById('btn-logout').addEventListener('click', () => {
+            signOut(auth).then(() => { window.showToast("已登出", "期待您再次使用", "success"); });
+        });
+
+        onAuthStateChanged(auth, async (user) => {
+            const authGate = document.getElementById('auth-gate');
+            const mainApp = document.getElementById('main-app');
+            
+            if (user) {
+                if (!user.emailVerified) {
+                    authGate.classList.remove('hidden-view');
+                    mainApp.classList.add('hidden-view');
+                    window.showToast("信箱尚未驗證", "為確保系統安全，請前往您的信箱點擊驗證連結。", "error");
+                    window.toggleLoader(false);
+                    await signOut(auth);
+                    return;
+                }
+                
+                authGate.classList.add('hidden-view');
+                mainApp.classList.remove('hidden-view');
+                
+                try {
+                    const userDoc = await getDoc(doc(db, "users", user.uid));
+                    let userData = {};
+                    
+                    if (userDoc.exists()) {
+                        userData = userDoc.data();
+                        if (userData.status === 'suspended') {
+                            authGate.classList.remove('hidden-view');
+                            mainApp.classList.add('hidden-view');
+                            window.showToast("帳號已停權", "您的帳號目前已被系統管理員暫停使用。如有疑問請聯絡客服。", "error");
+                            window.toggleLoader(false);
+                            await signOut(auth);
+                            return;
+                        }
+                    } else {
+                        const emailPrefix = user.email.split('@')[0];
+                        userData = { realName: emailPrefix, role: 'member', identityType: '一般會員', email: user.email, status: 'active' };
+                    }
+                    
+                    const navName = document.getElementById('nav-user-name');
+                    const dashName = document.getElementById('dash-user-name');
+                    const navRole = document.getElementById('nav-user-role');
+                    const navAvatar = document.getElementById('nav-user-avatar');
+                    const adminSec = document.getElementById('sidebar-admin-section');
+                    
+                    const displayName = userData.realName || user.email.split('@')[0] || '使用者';
+                    
+                    if (navName) navName.textContent = displayName;
+                    if (dashName) dashName.textContent = displayName;
+                    if (navRole) navRole.textContent = (userData.role === 'admin' || userData.role === 'creator') ? '管理員' : (userData.identityType || '一般會員');
+                    if (navAvatar) navAvatar.textContent = displayName.charAt(0).toUpperCase();
+                    
+                    if (adminSec) {
+                        if (userData.role === 'admin' || userData.role === 'creator') {
+                            adminSec.classList.remove('hidden-view');
+                        } else {
+                            adminSec.classList.add('hidden-view');
+                        }
+                    }
+                    
+                    window.switchView('dashboard');
+                    const now = new Date();
+                    document.getElementById('dash-date').textContent = `今天是 ${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日`;
+                } catch(e) { 
+                    console.error("載入使用者資料失敗", e);
+                    document.getElementById('nav-user-name').textContent = '資料載入異常';
+                } finally {
+                    window.toggleLoader(false); // 確保 UI 解鎖
+                }
+                
+            } else {
+                authGate.classList.remove('hidden-view');
+                mainApp.classList.add('hidden-view');
+                window.toggleLoader(false);
+            }
+        });
+
+        // ==========================================
+        // 社區規約 (Firestore + IndexedDB 快取)
+        // ==========================================
+        let pendingRuleFile = null;
+        
+        document.getElementById('community-rule-file').addEventListener('change', (e) => {
+            if(e.target.files.length > 0) {
+                pendingRuleFile = e.target.files[0];
+                document.getElementById('rule-file-display').innerHTML = `<div class="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-sm border border-blue-200 shadow-sm"><i class="fa-solid fa-file"></i> 待上傳：${pendingRuleFile.name}</div>`;
+            }
+        });
+
+        async function loadCommunityRule() {
+            if(!auth.currentUser) return;
+            try {
+                const ruleDoc = await getDoc(doc(db, "users", auth.currentUser.uid));
+                if(ruleDoc.exists()) {
+                    const data = ruleDoc.data();
+                    if(data.communityRule) {
+                        document.getElementById('community-rule-content').value = data.communityRule;
+                        localStorage.setItem(`rule_${auth.currentUser.uid}`, data.communityRule);
+                    }
+                    if(data.ruleFileName) {
+                        document.getElementById('rule-file-display').innerHTML = `<div class="inline-flex items-center gap-2 px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-sm border border-green-200 shadow-sm"><i class="fa-solid fa-check-circle"></i> 雲端檔案：${data.ruleFileName}</div>`;
+                    }
+                }
+            } catch(e) { console.warn("無法載入雲端規約", e); }
+        }
+
+        document.getElementById('btn-save-rule').addEventListener('click', async () => {
+            if(!auth.currentUser) return;
+            const ruleText = document.getElementById('community-rule-content').value;
+            window.toggleLoader(true, "儲存規約中...");
+            
+            try {
+                let updateData = { communityRule: ruleText, updatedAt: serverTimestamp() };
+                
+                if(pendingRuleFile) {
+                    window.toggleLoader(true, "上傳規約檔案至 Storage...");
+                    const storageRef = ref(storage, `users/${auth.currentUser.uid}/rules/${Date.now()}_${pendingRuleFile.name}`);
+                    await uploadBytesResumable(storageRef, pendingRuleFile);
+                    const url = await getDownloadURL(storageRef);
+                    updateData.ruleFileUrl = url;
+                    updateData.ruleFileName = pendingRuleFile.name;
+                    pendingRuleFile = null; 
+                }
+                
+                await setDoc(doc(db, "users", auth.currentUser.uid), updateData, { merge: true });
+                localStorage.setItem(`rule_${auth.currentUser.uid}`, ruleText);
+                window.showToast("儲存成功", "社區規約已同步至您的專屬雲端，AI 查證時將自動參考。", "success");
+                loadCommunityRule(); 
+            } catch (error) {
+                window.showToast("儲存失敗", error.message, "error");
+            } finally {
+                window.toggleLoader(false);
+            }
+        });
+
+        // ==========================================
+        // 歷史案件紀錄管理與 Word 匯出
+        // ==========================================
+        window.currentViewCase = { title: '未命名案件', content: '' };
+
+        window.loadCaseHistory = async () => {
+            if(!auth.currentUser) return;
+            window.toggleLoader(true, "載入歷史紀錄中...");
+            try {
+                const q = query(collection(db, "cases"), where("ownerUid", "==", auth.currentUser.uid));
+                const querySnapshot = await getDocs(q);
+                let cases = [];
+                querySnapshot.forEach(doc => { cases.push({ id: doc.id, ...doc.data() }); });
+                
+                // 【優化】安全的時間戳記排序，避免新資料暫時為 null 時崩潰
+                cases.sort((a, b) => {
+                    const timeA = a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : Date.now();
+                    const timeB = b.createdAt && typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : Date.now();
+                    return timeB - timeA;
+                });
+                
+                const tbody = document.getElementById('history-cases-tbody');
+                tbody.innerHTML = '';
+                
+                if(cases.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4" class="px-6 py-8 text-center text-slate-500">尚無歷史案件紀錄</td></tr>`;
+                    return;
+                }
+                
+                window.historyCasesData = {};
+                
+                cases.forEach(c => {
+                    window.historyCasesData[c.id] = c;
+                    const date = c.createdAt && typeof c.createdAt.toDate === 'function' ? new Date(c.createdAt.toDate()).toLocaleDateString('zh-TW') : '剛剛';
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50 transition-colors border-b border-slate-100';
+                    
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 font-bold text-slate-800">${c.title}</td>
+                        <td class="px-6 py-4 text-sm text-slate-600">${c.category}</td>
+                        <td class="px-6 py-4 text-sm text-slate-500">${date}</td>
+                        <td class="px-6 py-4">
+                            <div class="flex gap-2">
+                                <button onclick="window.viewHistoryCase('${c.id}')" class="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded text-xs font-bold transition-colors"><i class="fa-solid fa-eye mr-1"></i>查看</button>
+                                <button onclick="window.deleteHistoryCase('${c.id}')" class="px-3 py-1.5 bg-red-50 text-red-700 hover:bg-red-100 rounded text-xs font-bold transition-colors"><i class="fa-solid fa-trash-can mr-1"></i>刪除</button>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch(e) {
+                console.error(e);
+                window.showToast("讀取失敗", "無法載入歷史案件紀錄", "error");
+            } finally {
+                window.toggleLoader(false);
+            }
+        };
+
+        window.viewHistoryCase = (id) => {
+            const c = window.historyCasesData[id];
+            if(!c) return;
+            const htmlOutput = marked.parse(c.aiAnalysisResult);
+            document.getElementById('result-content').innerHTML = htmlOutput;
+            document.getElementById('result-title-display').innerText = `報告：${c.title}`;
+            window.currentViewCase = { title: c.title, content: htmlOutput };
+            window.switchView('result');
+        };
+
+        let pendingDeleteId = null;
+        window.deleteHistoryCase = (id) => {
+            pendingDeleteId = id;
+            document.getElementById('delete-confirm-modal').classList.remove('hidden-view');
+        };
+
+        document.getElementById('btn-confirm-delete').addEventListener('click', async () => {
+            if(!pendingDeleteId) return;
+            document.getElementById('delete-confirm-modal').classList.add('hidden-view');
+            window.toggleLoader(true, "刪除資料中...");
+            try {
+                await deleteDoc(doc(db, "cases", pendingDeleteId));
+                window.showToast("已刪除", "案件紀錄已從雲端永久移除", "success");
+                window.loadCaseHistory();
+            } catch(e) {
+                window.showToast("刪除失敗", "無法刪除該紀錄，請確認您的權限或網路。", "error");
+            } finally {
+                window.toggleLoader(false);
+                pendingDeleteId = null;
+            }
+        });
+
+        document.getElementById('btn-export-word').addEventListener('click', () => {
+            const title = window.currentViewCase.title;
+            const htmlContent = window.currentViewCase.content;
+            
+            const preHtml = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head>
+                    <meta charset='utf-8'>
+                    <title>${title}</title>
+                    <style>
+                        body { font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif; line-height: 1.6; }
+                        h1, h2, h3 { color: #1e3a8a; }
+                        table { border-collapse: collapse; width: 100%; }
+                        th, td { border: 1px solid #ccc; padding: 8px; }
+                    </style>
+                </head>
+                <body>
+                    <h1>【物業法令 AI 分析報告】${title}</h1>
+                    <hr>
+                    ${htmlContent}
+                </body>
+            </html>`;
+            const fullHtml = preHtml + "</body></html>";
+            
+            const blob = new Blob(['\ufeff', fullHtml], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${title}_AI法規報告.doc`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.showToast("匯出成功", "已將分析報告下載為 Word 檔案至您的電腦", "success");
+        });
+
+        // ==========================================
+        // 管理員後台系統 (多維度搜尋與過濾優化版)
+        // ==========================================
+        window.adminUsersCache = {}; 
+        window.allUsersData = []; 
+        let currentEditingUid = null;
+
+        // 打開管理員視窗 (防呆 ID 存取)
+        window.handleManageClick = (uid) => {
+            const user = window.adminUsersCache[uid];
+            if(!user) { window.showToast("發生錯誤", "無法讀取此會員資料", "error"); return; }
+            
+            currentEditingUid = uid;
+            const name = user.realName || '未命名';
+            const role = user.role || 'member';
+            const status = user.status || 'active';
+            
+            document.getElementById('admin-modal-name').innerText = name;
+            const roleSelect = document.getElementById('admin-modal-role');
+            const statusSelect = document.getElementById('admin-modal-status');
+            
+            if (role === 'creator') {
+                roleSelect.innerHTML = '<option value="creator">創作者 (Creator) - 系統保留</option>';
+                roleSelect.disabled = true;
+                statusSelect.innerHTML = '<option value="active">正常啟用</option>';
+                statusSelect.disabled = true;
+            } else {
+                roleSelect.innerHTML = `<option value="member">一般會員 (Member)</option><option value="admin">管理員 (Admin)</option>`;
+                roleSelect.value = role;
+                roleSelect.disabled = false;
+                statusSelect.innerHTML = `<option value="active">正常啟用 (Active)</option><option value="suspended">停權 / 停用 (Suspended)</option>`;
+                statusSelect.value = status;
+                statusSelect.disabled = false;
+            }
+            document.getElementById('admin-modal').classList.remove('hidden-view');
+        };
+
+        window.closeAdminModal = () => {
+            document.getElementById('admin-modal').classList.add('hidden-view');
+            currentEditingUid = null;
+        };
+
+        document.getElementById('btn-save-admin-changes').addEventListener('click', async () => {
+            if(!currentEditingUid) return;
+            const newRole = document.getElementById('admin-modal-role').value;
+            const newStatus = document.getElementById('admin-modal-status').value;
+            
+            window.toggleLoader(true, "儲存權限設定中...");
+            try {
+                await updateDoc(doc(db, "users", currentEditingUid), {
+                    role: newRole,
+                    status: newStatus,
+                    updatedAt: serverTimestamp()
+                });
+                window.showToast("更新成功", "會員權限與狀態已完成更新。", "success");
+                window.closeAdminModal();
+                loadAdminUsers(); // 強制刷新
+            } catch (error) {
+                window.showToast("更新失敗", error.message, "error");
+            } finally {
+                window.toggleLoader(false);
+            }
+        });
+
+        // 渲染表格內容
+        function renderAdminTable(usersArray) {
+            const tbody = document.getElementById('admin-users-tbody');
+            const emptyMsg = document.getElementById('admin-table-empty');
+            tbody.innerHTML = '';
+            
+            if(usersArray.length === 0) {
+                emptyMsg.classList.remove('hidden-view');
+            } else {
+                emptyMsg.classList.add('hidden-view');
+                usersArray.forEach(user => {
+                    let roleBadge = '<span class="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs font-medium border border-slate-200">一般會員</span>';
+                    if(user.role === 'creator') roleBadge = '<span class="px-2 py-1 bg-purple-100 text-purple-700 rounded text-xs font-bold border border-purple-200">創作者 (Creator)</span>';
+                    if(user.role === 'admin') roleBadge = '<span class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-bold border border-blue-200">管理員 (Admin)</span>';
+                    
+                    let statusBadge = user.status === 'suspended' ? '<span class="ml-2 px-2 py-0.5 bg-red-100 text-red-700 rounded text-[10px] font-bold">已停權</span>' : '';
+                    
+                    // 【優化】安全的時間戳記解析
+                    let dateStr = '未知';
+                    if (user.createdAt) {
+                        if (typeof user.createdAt.toDate === 'function') {
+                            dateStr = new Date(user.createdAt.toDate()).toLocaleDateString('zh-TW');
+                        } else {
+                            dateStr = '剛剛';
+                        }
+                    }
+
+                    const displayName = user.realName || '未命名';
+                    const loginCount = user.loginCount || 0; 
+                    
+                    const tr = document.createElement('tr');
+                    tr.className = user.status === 'suspended' ? 'bg-red-50/50 hover:bg-red-50 transition-colors opacity-75' : 'hover:bg-slate-50 transition-colors';
+                    
+                    tr.innerHTML = `
+                        <td class="px-6 py-4">
+                            <div class="font-bold text-slate-800">${displayName} ${statusBadge}</div>
+                            <div class="text-xs text-slate-500">${user.email || ''}</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="text-sm text-slate-700 font-medium">${user.identityType || '-'}</div>
+                            <div class="text-xs text-slate-500">${user.company || '未填寫社區'}</div>
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                            <span class="inline-block px-2.5 py-1 bg-slate-100 text-slate-700 rounded-full text-xs font-bold">${loginCount} 次</span>
+                        </td>
+                        <td class="px-6 py-4">${roleBadge}</td>
+                        <td class="px-6 py-4 text-sm text-slate-500">${dateStr}</td>
+                        <td class="px-6 py-4">
+                            <button class="px-3 py-1.5 bg-white border border-slate-300 text-slate-700 hover:text-primary hover:border-primary rounded shadow-sm text-sm font-medium transition-all" 
+                                    onclick="window.handleManageClick('${user._docId}')">
+                                <i class="fa-solid fa-pen-to-square mr-1"></i> 管理
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+            
+            document.getElementById('btn-export-csv').onclick = () => exportAdminCSV(usersArray);
+        }
+
+        // 載入資料與初始渲染
+        async function loadAdminUsers() {
+            if(!auth.currentUser) return;
+            window.toggleLoader(true, "載入會員資料中...");
+            try {
+                const querySnapshot = await getDocs(collection(db, "users"));
+                window.allUsersData = [];
+                window.adminUsersCache = {};
+                
+                querySnapshot.forEach((documentSnapshot) => {
+                    const user = documentSnapshot.data();
+                    const realDocId = documentSnapshot.id; 
+                    user._docId = realDocId; 
+                    
+                    window.allUsersData.push(user);
+                    window.adminUsersCache[realDocId] = user; 
+                });
+                
+                window.allUsersData.sort((a, b) => {
+                    const timeA = a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : Date.now();
+                    const timeB = b.createdAt && typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : Date.now();
+                    return timeB - timeA;
+                });
+                
+                applyAdminFilters();
+            } catch(error) {
+                window.showToast("讀取失敗", "您無法讀取會員資料，請確認網路連線。", "error");
+            } finally {
+                window.toggleLoader(false);
+            }
+        }
+
+        // 安全的日期字串解析函數
+        const parseDateString = (dateStr, isEndOfDay = false) => {
+            if(!dateStr) return null;
+            const [y, m, d] = dateStr.split('-');
+            const date = new Date(y, m - 1, d);
+            if(isEndOfDay) date.setHours(23, 59, 59, 999);
+            else date.setHours(0, 0, 0, 0);
+            return date;
+        }
+
+        // 執行多維度篩選
+        window.applyAdminFilters = () => {
+            const keyword = document.getElementById('admin-search-text').value.toLowerCase().trim();
+            const dateStartStr = document.getElementById('admin-search-date-start').value;
+            const dateEndStr = document.getElementById('admin-search-date-end').value;
+
+            const dateStart = parseDateString(dateStartStr, false);
+            const dateEnd = parseDateString(dateEndStr, true);
+
+            const filteredData = window.allUsersData.filter(user => {
+                let matchesKeyword = true;
+                if (keyword) {
+                    const strName = (user.realName || '').toLowerCase();
+                    const strEmail = (user.email || '').toLowerCase();
+                    const strIdType = (user.identityType || '').toLowerCase();
+                    const strCompany = (user.company || '').toLowerCase();
+                    
+                    matchesKeyword = strName.includes(keyword) || strEmail.includes(keyword) || 
+                                     strIdType.includes(keyword) || strCompany.includes(keyword);
+                }
+
+                let matchesDate = true;
+                if (dateStart || dateEnd) {
+                    if (user.createdAt && typeof user.createdAt.toDate === 'function') {
+                        const userDate = user.createdAt.toDate();
+                        if (dateStart && userDate < dateStart) matchesDate = false;
+                        if (dateEnd && userDate > dateEnd) matchesDate = false;
+                    } else {
+                        matchesDate = false; 
+                    }
+                }
+
+                return matchesKeyword && matchesDate;
+            });
+
+            renderAdminTable(filteredData);
+        };
+
+        document.getElementById('btn-admin-search').addEventListener('click', () => {
+            applyAdminFilters();
+            window.showToast("搜尋完成", "已套用您的篩選條件", "success");
+        });
+
+        document.getElementById('admin-search-text').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') applyAdminFilters();
+        });
+
+        document.getElementById('btn-admin-clear-search').addEventListener('click', () => {
+            document.getElementById('admin-search-text').value = '';
+            document.getElementById('admin-search-date-start').value = '';
+            document.getElementById('admin-search-date-end').value = '';
+            applyAdminFilters();
+        });
+        
+        // 【優化】匯出 CSV 安全脫逃處理 (防止名字裡有逗號或雙引號搞壞格式)
+        function exportAdminCSV(users) {
+            const headers = ['真實姓名', 'Email', '身分類別', '公司或社區', '角色', '狀態', '登入次數', '註冊時間'];
+            let csvContent = '\uFEFF' + headers.join(',') + '\n'; // 加上 BOM 讓 Excel 正確讀取 UTF-8
+            
+            const escapeCSV = (str) => {
+                if (!str) return '""';
+                const safeStr = String(str).replace(/"/g, '""'); // 將內部的雙引號轉為兩個雙引號
+                return `"${safeStr}"`;
+            };
+
+            users.forEach(u => {
+                let dateStr = '';
+                if (u.createdAt && typeof u.createdAt.toDate === 'function') {
+                    dateStr = new Date(u.createdAt.toDate()).toLocaleDateString('zh-TW');
+                }
+                const loginCnt = u.loginCount || 0;
+                
+                csvContent += `${escapeCSV(u.realName)},${escapeCSV(u.email)},${escapeCSV(u.identityType)},${escapeCSV(u.company)},${escapeCSV(u.role)},${escapeCSV(u.status)},"${loginCnt}",${escapeCSV(dateStr)}\n`;
+            });
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `會員名單統計_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // ==========================================
+        // Gemini API Key 記憶體管理
+        // ==========================================
+        let inMemoryApiKey = sessionStorage.getItem('gemini_api_key') || "";
+        const panelApi = document.getElementById('apikey-panel');
+        
+        document.getElementById('btn-toggle-apikey').addEventListener('click', () => { panelApi.classList.toggle('hidden-view'); });
+        
+        if (inMemoryApiKey) {
+            document.getElementById('api-key-input').value = inMemoryApiKey;
+            document.getElementById('btn-toggle-apikey').classList.replace('bg-slate-50', 'bg-green-50');
+            document.getElementById('btn-toggle-apikey').classList.replace('text-slate-700', 'text-green-700');
+        }
+
+        document.getElementById('btn-save-apikey').addEventListener('click', () => {
+            const key = document.getElementById('api-key-input').value.trim();
+            if(key.length > 20) {
+                inMemoryApiKey = key;
+                sessionStorage.setItem('gemini_api_key', key);
+                window.showToast("設定成功", "API Key 已安全保存於本次瀏覽工作階段", "success");
+                panelApi.classList.add('hidden-view');
+                document.getElementById('btn-toggle-apikey').classList.replace('bg-slate-50', 'bg-green-50');
+                document.getElementById('btn-toggle-apikey').classList.replace('text-slate-700', 'text-green-700');
+            } else {
+                window.showToast("無效的金鑰", "請輸入有效的 Gemini API Key", "error");
+            }
+        });
+
+        document.getElementById('btn-clear-apikey').addEventListener('click', () => {
+            inMemoryApiKey = "";
+            sessionStorage.removeItem('gemini_api_key');
+            document.getElementById('api-key-input').value = '';
+            document.getElementById('btn-toggle-apikey').classList.replace('bg-green-50', 'bg-slate-50');
+            document.getElementById('btn-toggle-apikey').classList.replace('text-green-700', 'text-slate-700');
+            window.showToast("已清除", "API Key 已從記憶體中刪除", "success");
+        });
+
+        // ==========================================
+        // 多模態附件壓縮與上傳 (Canvas Compression)
+        // ==========================================
+        const attachmentInput = document.getElementById('case-attachments');
+        const attachmentList = document.getElementById('attachment-list');
+        let selectedFiles = [];
+
+        const compressImage = (file, maxWidth = 1920, maxHeight = 1080, quality = 0.7) => {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.src = URL.createObjectURL(file);
+                img.onload = () => {
+                    let width = img.width, height = img.height;
+                    if (width > height) { if (width > maxWidth) { height *= maxWidth / width; width = maxWidth; } } 
+                    else { if (height > maxHeight) { width *= maxHeight / height; height = maxHeight; } }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width; canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    canvas.toBlob((blob) => {
+                        URL.revokeObjectURL(img.src);
+                        resolve(new File([blob], file.name.replace(/\.[^/.]+$/, "") + "_壓縮.jpg", { type: 'image/jpeg' }));
+                    }, 'image/jpeg', quality);
+                };
+                img.onerror = reject;
+            });
+        };
+
+        attachmentInput.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if(files.length === 0) return;
+            
+            window.toggleLoader(true, "檔案壓縮與檢查中...");
+            for (let file of files) {
+                if (selectedFiles.some(f => f.name === file.name)) continue; 
+
+                let processedFile = file;
+                if (file.type.startsWith('image/')) {
+                    try { processedFile = await compressImage(file); } catch (e) { console.error("壓縮失敗"); }
+                } else {
+                    if (file.size > 5 * 1024 * 1024) {
+                        window.showToast("檔案過大", `【${file.name}】超過 5MB 限制，為了節省頻寬已阻擋上傳。`, "warning");
+                        continue;
+                    }
+                }
+                selectedFiles.push(processedFile);
+            }
+            window.toggleLoader(false);
+            renderAttachments();
+            attachmentInput.value = '';
+        });
+
+        function renderAttachments() {
+            attachmentList.innerHTML = '';
+            selectedFiles.forEach((file, index) => {
+                const badge = document.createElement('div');
+                badge.className = 'px-3 py-1.5 bg-slate-200 text-slate-700 text-xs rounded-full flex items-center gap-2 shadow-sm pointer-events-auto';
+                badge.innerHTML = `<i class="fa-solid ${file.type.startsWith('image/') ? 'fa-image' : 'fa-file-pdf'}"></i><span class="truncate max-w-[150px]" title="${file.name}">${file.name}</span><i class="fa-solid fa-xmark cursor-pointer text-slate-400 hover:text-red-500 font-bold ml-1" data-idx="${index}"></i>`;
+                attachmentList.appendChild(badge);
+            });
+        }
+        
+        attachmentList.addEventListener('click', (e) => {
+            if(e.target.classList.contains('fa-xmark')) {
+                selectedFiles.splice(parseInt(e.target.dataset.idx), 1);
+                renderAttachments();
+            }
+        });
+
+        const fileToBase64 = (file) => new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = () => resolve(reader.result.split(',')[1]);
+        });
+
+        // ==========================================
+        // 執行 AI 查證與存檔 (Firestore + Gemini)
+        // ==========================================
+        document.getElementById('case-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if(!inMemoryApiKey) {
+                window.showToast("無法查詢", "請先於頁面上方設定 Gemini API Key", "error");
+                panelApi.classList.remove('hidden-view');
+                return;
+            }
+
+            const formData = {
+                title: document.getElementById('case-title').value,
+                city: document.getElementById('case-city').value,
+                category: document.getElementById('case-category').value,
+                description: document.getElementById('case-description').value,
+                questions: document.getElementById('case-questions').value,
+            };
+
+            window.toggleLoader(true, "連接 Google AI 進行交叉驗證...");
+            try {
+                let geminiFileParts = [];
+                let uploadedUrls = [];
+                
+                if (selectedFiles.length > 0) {
+                    window.toggleLoader(true, "正在上傳附件至雲端備份...");
+                    for (let file of selectedFiles) {
+                        const storageRef = ref(storage, `cases/${auth.currentUser.uid}/${Date.now()}_${file.name}`);
+                        await uploadBytesResumable(storageRef, file);
+                        const url = await getDownloadURL(storageRef);
+                        uploadedUrls.push({ name: file.name, url: url, type: file.type });
+                        
+                        const base64Data = await fileToBase64(file);
+                        geminiFileParts.push({ inlineData: { data: base64Data, mimeType: file.type } });
+                    }
+                }
+
+                window.toggleLoader(true, "AI 分析與法規比對中...");
+                
+                const ruleContext = localStorage.getItem(`rule_${auth.currentUser.uid}`) || "";
+                const contextStr = ruleContext ? `\n【本社區特別規約參考 (最高優先適用)】\n${ruleContext}\n` : "";
+
+                const systemPrompt = `你是「台灣物業管理與公寓大廈法規查詢AI助理」。\n【最高優先規則】\n1. Source First, Answer Second。你必須在回答中明確標示引用的法條或內政部解釋函令字號。\n2. 必須區分法律、行政函釋、社區規約。若使用者提供社區規約，請優先適用該規約作為判斷基礎。\n3. 固定輸出段落：一、案件摘要；二、核心爭點；三、適用法規與函釋(需列出法源依據)；四、各方權責分析；五、建議處理流程；六、風險等級與專業介入建議。`;
+                const userPromptText = `請分析以下社區案件：\n標題：${formData.title}\n地點：${formData.city}\n分類：${formData.category}\n發生經過：${formData.description}\n詢問問題：${formData.questions} ${contextStr}`;
+                
+                const requestContents = [{ text: userPromptText }, ...geminiFileParts];
+
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${inMemoryApiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        system_instruction: { parts: [{ text: systemPrompt }] },
+                        contents: [{ role: "user", parts: requestContents }],
+                        generationConfig: { temperature: 0.1 },
+                        tools: [{ googleSearch: {} }] 
+                    })
+                });
+
+                // 【優化】精準攔截 API 錯誤，給予友善提示
+                if (!response.ok) {
+                    let errMsg = "API 呼叫失敗，請檢查金鑰或網路連線。";
+                    try {
+                        const errData = await response.json();
+                        if (errData.error && errData.error.message) {
+                            if (errData.error.message.includes("API key not valid")) errMsg = "您輸入的 API Key 無效，請確認是否複製完整。";
+                            if (errData.error.message.includes("billing")) errMsg = "您的 Google 雲端專案尚未綁定信用卡 (Billing)，無法使用搜尋功能。";
+                        }
+                    } catch (parseErr) {}
+                    throw new Error(errMsg);
+                }
+
+                const data = await response.json();
+                const aiText = data.candidates[0].content.parts[0].text;
+                
+                await addDoc(collection(db, "cases"), {
+                    ownerUid: auth.currentUser.uid,
+                    ...formData,
+                    aiAnalysisResult: aiText,
+                    attachments: uploadedUrls,
+                    createdAt: serverTimestamp()
+                });
+
+                const htmlOutput = marked.parse(aiText);
+                document.getElementById('result-content').innerHTML = htmlOutput;
+                document.getElementById('result-title-display').innerText = `報告：${formData.title}`;
+                
+                window.currentViewCase = { title: formData.title, content: htmlOutput };
+                
+                selectedFiles = []; renderAttachments();
+                window.switchView('result');
+                window.showToast("分析完成", "報告已產出並儲存至您的專屬雲端。", "success");
+
+            } catch (error) {
+                window.showToast("查證失敗", error.message, "error");
+            } finally {
+                window.toggleLoader(false);
+            }
+        });
+    </script>
+</body>
+</html>
