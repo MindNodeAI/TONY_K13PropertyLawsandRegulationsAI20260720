@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>物業法令總匯查詢 AI 助理</title>
+    <title>物管與保全法令 AI 助理</title>
     
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -107,7 +107,7 @@
             <div class="w-full max-w-md">
                 <div class="text-center mb-10">
                     <img src="https://i.postimg.cc/fT2sQW09/1.png" alt="Logo" class="w-20 h-20 mx-auto mb-4 object-contain rounded-2xl shadow-lg shadow-primary/20 bg-white p-1">
-                    <h1 class="text-3xl font-bold text-slate-900 mb-2">物業法令 AI 助理</h1>
+                    <h1 class="text-3xl font-bold text-slate-900 mb-2">物管與保全法令 AI 助理</h1>
                     <p class="text-slate-500">有法源、有日期、可驗證、能行動</p>
                 </div>
 
@@ -175,6 +175,7 @@
                             <option value="">請選擇</option>
                             <option value="TONY老師學員">TONY老師學員</option>
                             <option value="物業管理從業人員">物業管理從業人員</option>
+                            <option value="保全公司與從業人員">保全公司與從業人員</option>
                             <option value="管理委員會成員">管理委員會成員</option>
                             <option value="社區住戶">社區住戶</option>
                             <option value="顧問／講師">顧問／講師</option>
@@ -248,7 +249,7 @@
         <aside class="w-64 bg-slate-900 text-slate-300 flex flex-col transition-all duration-300 shrink-0 shadow-2xl z-20">
             <div class="h-16 flex items-center px-6 bg-slate-950/50 border-b border-slate-800">
                 <img src="https://i.postimg.cc/fT2sQW09/1.png" alt="Logo" class="w-7 h-7 mr-3 object-contain rounded bg-white p-0.5">
-                <span class="text-white font-bold tracking-wider">物業法令 AI</span>
+                <span class="text-white font-bold tracking-wider">物管保全 AI</span>
             </div>
 
             <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1 custom-scrollbar">
@@ -368,6 +369,9 @@
                                 <button type="button" onclick="window.fillExample(1)" class="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:text-primary hover:border-primary transition-colors shadow-sm"><i class="fa-solid fa-boxes-stacked mr-1 text-warning"></i> 梯間堆放雜物</button>
                                 <button type="button" onclick="window.fillExample(2)" class="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:text-primary hover:border-primary transition-colors shadow-sm"><i class="fa-solid fa-droplet mr-1 text-blue-500"></i> 樓上漏水拒修</button>
                                 <button type="button" onclick="window.fillExample(3)" class="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:text-primary hover:border-primary transition-colors shadow-sm"><i class="fa-solid fa-file-invoice-dollar mr-1 text-emerald-500"></i> 欠繳管理費</button>
+                                <button type="button" onclick="window.fillExample(4)" class="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:text-primary hover:border-primary transition-colors shadow-sm"><i class="fa-solid fa-user-clock mr-1 text-purple-500"></i> 保全工時爭議</button>
+                                <button type="button" onclick="window.fillExample(5)" class="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:text-primary hover:border-primary transition-colors shadow-sm"><i class="fa-solid fa-box-open mr-1 text-red-500"></i> 包裹代收損壞</button>
+                                <button type="button" onclick="window.fillExample(6)" class="px-3 py-1.5 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:text-primary hover:border-primary transition-colors shadow-sm"><i class="fa-solid fa-car text-orange-600 mr-1"></i> 違停鎖車糾紛</button>
                             </div>
                         </div>
 
@@ -406,6 +410,8 @@
                                             <option value="噪音與生活干擾">噪音與生活干擾</option>
                                             <option value="停車場與車道">停車場與車道</option>
                                             <option value="裝潢與施工管理">裝潢與施工管理</option>
+                                            <option value="保全勤務與管理">保全勤務與管理</option>
+                                            <option value="勞資爭議與工時(84-1)">勞資爭議與工時(84-1)</option>
                                             <option value="其他">其他 (自行填寫)</option>
                                         </select>
                                     </div>
@@ -618,11 +624,20 @@
                                         </ul>
                                     </div>
                                     <div class="border border-slate-200 rounded-lg p-4 bg-slate-50/50">
+                                        <h4 class="font-bold text-slate-700 flex items-center gap-2 mb-2"><i class="fa-solid fa-user-shield text-secondary"></i> 保全業與勞動法規</h4>
+                                        <ul class="text-sm text-slate-600 list-disc list-inside space-y-1 ml-1">
+                                            <li>保全業法與保全業法施行細則</li>
+                                            <li>勞動基準法 (特別著重第 84-1 條約定工時)</li>
+                                            <li>保全業之保全人員工作時間審核參考指引</li>
+                                        </ul>
+                                    </div>
+                                    <div class="border border-slate-200 rounded-lg p-4 bg-slate-50/50 md:col-span-2">
                                         <h4 class="font-bold text-slate-700 flex items-center gap-2 mb-2"><i class="fa-solid fa-file-contract text-secondary"></i> 行政函釋與判例</h4>
                                         <ul class="text-sm text-slate-600 list-disc list-inside space-y-1 ml-1">
                                             <li>內政部國土管理署 (原營建署) 解釋函令</li>
                                             <li>各縣市政府公寓大廈爭議事件調處基準</li>
                                             <li>最高法院民事判決先例</li>
+                                            <li>勞動部相關函釋與裁罰案例</li>
                                         </ul>
                                     </div>
                                 </div>
@@ -641,7 +656,7 @@
                                 <h3 class="text-lg font-bold text-red-800">法律免責聲明 (Disclaimer)</h3>
                             </div>
                             <div class="p-6 text-sm text-slate-600 space-y-4">
-                                <p>為了保障雙方權益，使用本「物業法令總匯查詢 AI 助理」（以下簡稱本系統）前，請務必了解並同意以下事項：</p>
+                                <p>為了保障雙方權益，使用本「物管與保全法令 AI 助理」（以下簡稱本系統）前，請務必了解並同意以下事項：</p>
                                 
                                 <ol class="list-decimal list-outside ml-4 space-y-3">
                                     <li><strong>非正式法律意見：</strong> 本系統產出之所有分析報告、法條引用與建議，均由人工智慧（AI）語言模型運算生成，<strong>僅供初步研判、內部作業參考或行政輔助使用，不構成任何正式之法律意見、律師諮詢或行政處分之依據。</strong></li>
@@ -659,7 +674,7 @@
                                 <h3 class="text-lg font-bold text-indigo-800">智慧財產權與商業授權聲明</h3>
                             </div>
                             <div class="p-6 text-sm text-slate-600 space-y-4 leading-relaxed">
-                                <p>本「物業法令總匯查詢 AI 助理」系統之軟體架構、介面設計、AI 提示詞工程 (Prompt Engineering) 及核心運算邏輯，均為 <strong>TONY 楊文澤老師 (TONY STUDIO)</strong> 原創開發，並受中華民國著作權法及相關智慧財產權法律保護。</p>
+                                <p>本「物管與保全法令 AI 助理」系統之軟體架構、介面設計、AI 提示詞工程 (Prompt Engineering) 及核心運算邏輯，均為 <strong>TONY 楊文澤老師 (TONY STUDIO)</strong> 原創開發，並受中華民國著作權法及相關智慧財產權法律保護。</p>
                                 
                                 <ul class="space-y-4 mt-4">
                                     <li class="flex items-start gap-3">
@@ -802,6 +817,24 @@
                 catField.value = "管理費與公共基金";
                 descField.value = "C棟3樓住戶已經連續8個月未繳納社區管理費，累計欠款達24,000元。管委會總幹事已將催繳通知單投遞信箱並張貼於電梯，但住戶均置之不理。該住戶目前仍正常進出社區並使用公共設施（如健身房）。";
                 qField.value = "1. 管委會可以直接取消該住戶的電梯磁扣權限或禁止使用健身房嗎？ \n2. 針對積欠管理費，正確的法律催繳程序為何？ \n3. 何時可以向法院聲請發支付命令或訴請強制遷離？";
+            } else if (type === 4) {
+                titleField.value = "保全人員超時工作與排班爭議";
+                cityField.value = "台中市";
+                catField.value = "勞資爭議與工時(84-1)";
+                descField.value = "夜班保全人員每月總工時高達 312 小時，且近期被安排連續上班 14 天未休假。公司主張入職時已簽署「勞基法84-1條約定書」，且已送交主管機關核備，所以排班不受一般勞基法限制。";
+                qField.value = "1. 簽署 84-1 條約定書後，工時就完全沒有上限嗎？每月正常與延長工時上限應為多少？\n2. 連續上班 14 天未給予例假，是否仍違反勞基法？\n3. 若遭勞工局勞檢，公司可能面臨何種裁罰？";
+            } else if (type === 5) {
+                titleField.value = "夜班保全代收冷鏈包裹未冷藏導致腐壞";
+                cityField.value = "台北市";
+                catField.value = "保全勤務與管理";
+                descField.value = "夜班保全代收住戶的高價位生鮮食品包裹，但忘記放入社區冷藏設備，直接放置於管理室地上。隔天住戶領取時發現食品已腐壞，要求賠償 5,000 元。保全公司認為這是保全個人疏失，要求該保全自行全額賠償，並揚言從次月薪資中直接預扣。";
+                qField.value = "1. 依據保全業法與民法，代收包裹導致物品損壞，保全公司與保全人員的賠償責任比例為何？\n2. 公司可以直接從保全的下個月薪水中預扣 5,000 元作為賠償金嗎？這是否違反勞動基準法第 26 條？\n3. 正確的客訴處理與理賠流程應該是什麼？";
+            } else if (type === 6) {
+                titleField.value = "住戶違規停車，保全依規約鎖車遭提告強制罪";
+                cityField.value = "新竹市";
+                catField.value = "停車場與車道";
+                descField.value = "A棟住戶長期將私人車輛違規停放於地下室車道迴轉區。夜班保全依據「社區停車場管理辦法」及管委會決議，對該違規車輛上鎖，並要求繳交 500 元解鎖費（罰款）。住戶發現後大怒，不但拒繳，還當場報警控告保全與管委會主委涉嫌「妨害自由（強制罪）」與「毀損罪」。";
+                qField.value = "1. 管委會制定「違停罰款」與「鎖車」的規約是否具有實質的法律效力？\n2. 保全人員執行鎖車動作，是否真的會成立刑法強制罪或毀損罪？\n3. 面對社區內的惡意違停，合法且能自保的處理程序應該是什麼？";
             }
             window.showToast("範例已載入", "表單內容已自動填寫完畢，您可以直接點擊下方執行查證。", "success");
         };
@@ -1395,7 +1428,7 @@
             const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.setAttribute("href", url);
-            link.setAttribute("download", `會員名單統計_${new Date().toISOString().slice(0,10)}.csv`);
+            link.setAttribute("download", `物管保全AI助理_會員名單_${new Date().toISOString().slice(0,10)}.csv`);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -1555,7 +1588,8 @@
                 const ruleContext = localStorage.getItem(`rule_${auth.currentUser.uid}`) || "";
                 const contextStr = ruleContext ? `\n【本社區特別規約參考 (最高優先適用)】\n${ruleContext}\n` : "";
 
-                const systemPrompt = `你是「台灣物業管理與公寓大廈法規查詢AI助理」。\n【最高優先規則】\n1. Source First, Answer Second。你必須在回答中明確標示引用的法條或內政部解釋函令字號。\n2. 必須區分法律、行政函釋、社區規約。若使用者提供社區規約，請優先適用該規約作為判斷基礎。\n3. 固定輸出段落：一、案件摘要；二、核心爭點；三、適用法規與函釋(需列出法源依據)；四、各方權責分析；五、建議處理流程；六、風險等級與專業介入建議。`;
+                // 3. 呼叫 Gemini
+                const systemPrompt = `你是「台灣物業管理、保全業與公寓大廈法規查詢AI助理」。\n【最高優先規則】\n1. Source First, Answer Second。你必須在回答中明確標示引用的法條或內政部/勞動部解釋函令字號。\n2. 必須區分法律、行政函釋、社區規約。若涉及保全勤務與勞資爭議，請務必引用《保全業法》與《勞動基準法》第 84-1 條等相關規範；若使用者提供社區規約，請優先適用該規約作為判斷基礎。\n3. 固定輸出段落：一、案件摘要；二、核心爭點；三、可能適用法規(需列出法源依據)；四、各方權責分析；五、建議處理流程；六、風險等級與審核節點。`;
                 const userPromptText = `請分析以下社區案件：\n標題：${formData.title}\n地點：${formData.city}\n分類：${formData.category}\n發生經過：${formData.description}\n詢問問題：${formData.questions} ${contextStr}`;
                 
                 const requestContents = [{ text: userPromptText }, ...geminiFileParts];
