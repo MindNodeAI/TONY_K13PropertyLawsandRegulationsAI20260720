@@ -707,7 +707,7 @@
         import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
         // ==========================================
-        // 您的 Firebase 設定
+        // 您的 Firebase 設定與 UI 輔助函數
         // ==========================================
         const firebaseConfig = {
             apiKey: "AIzaSyA44T38fsVY1G-ypjJsm0kYbcGTVj4deHE",
@@ -724,9 +724,9 @@
         const db = getFirestore(app);
         const storage = getStorage(app);
 
-        // ==========================================
-        // UI 輔助與視窗切換系統
-        // ==========================================
+        // UI 輔助與視窗切換函數
+        window.isRegistering = false; // 避免註冊時觸發 onAuthStateChanged 導致強制登出
+
         window.toggleLoader = (show, text = "處理中...") => {
             const loader = document.getElementById('global-loader');
             document.getElementById('loader-text').innerText = text;
@@ -756,25 +756,30 @@
 
         window.switchView = (viewId) => {
             document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden-view'));
-            document.getElementById(`view-${viewId}`).classList.remove('hidden-view');
+            const targetView = document.getElementById(`view-${viewId}`);
+            if(targetView) targetView.classList.remove('hidden-view');
             
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 btn.classList.remove('bg-primary/20', 'text-white');
                 if(btn.dataset.nav === viewId) btn.classList.add('bg-primary/20', 'text-white');
             });
-            document.getElementById('topbar-title').innerText = document.querySelector(`[data-nav="${viewId}"]`)?.innerText || '系統畫面';
+            
+            const navElement = document.querySelector(`.nav-btn[data-nav="${viewId}"]`);
+            if(navElement) document.getElementById('topbar-title').innerText = navElement.innerText;
         };
 
+        // 綁定左側導覽列事件
         document.querySelectorAll('.nav-btn[data-nav]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.preventDefault();
                 window.switchView(btn.dataset.nav);
                 if(btn.dataset.nav === 'community-rule') loadCommunityRule();
                 if(btn.dataset.nav === 'admin-panel') loadAdminUsers();
-                if(btn.dataset.nav === 'case-history') window.loadCaseHistory();
+                if(btn.dataset.nav === 'case-history' && window.loadCaseHistory) window.loadCaseHistory();
             });
         });
 
+        // 密碼顯示切換
         document.querySelectorAll('.toggle-password').forEach(btn => {
             btn.addEventListener('click', () => {
                 const input = document.getElementById(btn.dataset.target);
@@ -784,70 +789,51 @@
             });
         });
 
-        document.getElementById('show-register').onclick = (e) => { e.preventDefault(); document.getElementById('login-form').classList.add('hidden-view'); document.getElementById('register-form').classList.remove('hidden-view'); };
-        document.getElementById('show-login-from-reg').onclick = (e) => { e.preventDefault(); document.getElementById('register-form').classList.add('hidden-view'); document.getElementById('login-form').classList.remove('hidden-view'); };
-        document.getElementById('show-forgot-from-login').onclick = (e) => { e.preventDefault(); document.getElementById('login-form').classList.add('hidden-view'); document.getElementById('forgot-form').classList.remove('hidden-view'); };
-        document.getElementById('show-login-from-forgot').onclick = (e) => { e.preventDefault(); document.getElementById('forgot-form').classList.add('hidden-view'); document.getElementById('login-form').classList.remove('hidden-view'); };
+        // 表單切換與展開邏輯
+        const showRegisterBtn = document.getElementById('show-register');
+        if(showRegisterBtn) {
+            showRegisterBtn.onclick = (e) => { e.preventDefault(); document.getElementById('login-form').classList.add('hidden-view'); document.getElementById('register-form').classList.remove('hidden-view'); };
+            document.getElementById('show-login-from-reg').onclick = (e) => { e.preventDefault(); document.getElementById('register-form').classList.add('hidden-view'); document.getElementById('login-form').classList.remove('hidden-view'); };
+            document.getElementById('show-forgot-from-login').onclick = (e) => { e.preventDefault(); document.getElementById('login-form').classList.add('hidden-view'); document.getElementById('forgot-form').classList.remove('hidden-view'); };
+            document.getElementById('show-login-from-forgot').onclick = (e) => { e.preventDefault(); document.getElementById('forgot-form').classList.add('hidden-view'); document.getElementById('login-form').classList.remove('hidden-view'); };
+        }
 
-        // ==========================================
-        // 範例快速帶入邏輯
-        // ==========================================
+        // 範例快速帶入功能
         window.fillExample = (type) => {
-            const titleField = document.getElementById('case-title');
-            const cityField = document.getElementById('case-city');
-            const catField = document.getElementById('case-category');
-            const descField = document.getElementById('case-description');
-            const qField = document.getElementById('case-questions');
-            
-            if (type === 1) {
-                titleField.value = "住戶於逃生樓梯間長期堆放鞋櫃與腳踏車";
-                cityField.value = "新北市";
-                catField.value = "公共空間占用";
-                descField.value = "B棟7樓住戶在電梯門口與逃生樓梯間放置了大型木製鞋櫃及兩台腳踏車。管委會已經多次口頭勸導並張貼公告，但該住戶主張該區域為其「專有部分」的延伸，拒絕移除。最近消防局來做安檢時口頭警告了此事。";
-                qField.value = "1. 住戶的主張是否合法？ \n2. 管委會如果直接請清潔公司將物品丟棄，會不會有毀損罪或強制罪的問題？ \n3. 標準的合法處理流程應該是什麼？";
-            } else if (type === 2) {
-                titleField.value = "天花板嚴重漏水，樓上住戶拒絕開門檢修";
-                cityField.value = "台北市";
-                catField.value = "漏水與修繕責任";
-                descField.value = "5樓住戶主臥室天花板近期出現嚴重漏水，導致裝潢損壞並伴隨壁癌。經水電師傅初步判斷，疑似是6樓浴室管線破裂。但6樓住戶拒絕配合開門讓水電師傅進入檢修，表示「我家沒漏水，不關我的事」，並拒絕分攤修繕費用。";
-                qField.value = "1. 依照法規，6樓住戶是否有義務配合進入屋內檢查？ \n2. 如果6樓持續不開門，管委會或5樓住戶可以採取什麼法律行動？ \n3. 漏水修繕費用依法應由誰負擔？";
-            } else if (type === 3) {
-                titleField.value = "住戶積欠超過半年管理費，屢催不繳";
-                cityField.value = "桃園市";
-                catField.value = "管理費與公共基金";
-                descField.value = "C棟3樓住戶已經連續8個月未繳納社區管理費，累計欠款達24,000元。管委會總幹事已將催繳通知單投遞信箱並張貼於電梯，但住戶均置之不理。該住戶目前仍正常進出社區並使用公共設施（如健身房）。";
-                qField.value = "1. 管委會可以直接取消該住戶的電梯磁扣權限或禁止使用健身房嗎？ \n2. 針對積欠管理費，正確的法律催繳程序為何？ \n3. 何時可以向法院聲請發支付命令或訴請強制遷離？";
-            } else if (type === 4) {
-                titleField.value = "保全人員超時工作與排班爭議";
-                cityField.value = "台中市";
-                catField.value = "勞資爭議與工時(84-1)";
-                descField.value = "夜班保全人員每月總工時高達 312 小時，且近期被安排連續上班 14 天未休假。公司主張入職時已簽署「勞基法84-1條約定書」，且已送交主管機關核備，所以排班不受一般勞基法限制。";
-                qField.value = "1. 簽署 84-1 條約定書後，工時就完全沒有上限嗎？每月正常與延長工時上限應為多少？\n2. 連續上班 14 天未給予例假，是否仍違反勞基法？\n3. 若遭勞工局勞檢，公司可能面臨何種裁罰？";
-            } else if (type === 5) {
-                titleField.value = "夜班保全代收冷鏈包裹未冷藏導致腐壞";
-                cityField.value = "台北市";
-                catField.value = "保全勤務與管理";
-                descField.value = "夜班保全代收住戶的高價位生鮮食品包裹，但忘記放入社區冷藏設備，直接放置於管理室地上。隔天住戶領取時發現食品已腐壞，要求賠償 5,000 元。保全公司認為這是保全個人疏失，要求該保全自行全額賠償，並揚言從次月薪資中直接預扣。";
-                qField.value = "1. 依據保全業法與民法，代收包裹導致物品損壞，保全公司與保全人員的賠償責任比例為何？\n2. 公司可以直接從保全的下個月薪水中預扣 5,000 元作為賠償金嗎？這是否違反勞動基準法第 26 條？\n3. 正確的客訴處理與理賠流程應該是什麼？";
-            } else if (type === 6) {
-                titleField.value = "住戶違規停車，保全依規約鎖車遭提告強制罪";
-                cityField.value = "新竹市";
-                catField.value = "停車場與車道";
-                descField.value = "A棟住戶長期將私人車輛違規停放於地下室車道迴轉區。夜班保全依據「社區停車場管理辦法」及管委會決議，對該違規車輛上鎖，並要求繳交 500 元解鎖費（罰款）。住戶發現後大怒，不但拒繳，還當場報警控告保全與管委會主委涉嫌「妨害自由（強制罪）」與「毀損罪」。";
-                qField.value = "1. 管委會制定「違停罰款」與「鎖車」的規約是否具有實質的法律效力？\n2. 保全人員執行鎖車動作，是否真的會成立刑法強制罪或毀損罪？\n3. 面對社區內的惡意違停，合法且能自保的處理程序應該是什麼？";
+            const examples = {
+                1: { title: "梯間堆放雜物", cat: "公共空間占用", desc: "B棟8樓住戶長期在電梯間與安全梯堆放紙箱與鞋櫃，管委會多次勸導無效。", q: "請問管委會可以直接將雜物丟棄嗎？會不會被告毀損罪？後續該如何合法處理？" },
+                2: { title: "樓上漏水拒修", cat: "漏水與修繕責任", desc: "5樓天花板漏水，經水電確認是6樓浴室管線破裂造成。但6樓住戶拒絕開門讓師傅進入修繕。", q: "請問遇到樓上住戶不配合修繕，管委會有什麼權力介入？住戶該如何自保求償？" },
+                3: { title: "欠繳管理費", cat: "管理費與公共基金", desc: "某住戶積欠管理費長達半年，金額已達3萬元。管委會已貼出公告。", q: "請問可以直接鎖住該住戶的門禁卡，不讓他搭電梯嗎？合法的催繳程序是什麼？" },
+                4: { title: "保全工時爭議", cat: "勞資爭議與工時(84-1)", desc: "社區夜班保全每日工時長達12小時，一個月上班24天，無加班費。保全公司稱有簽切結書。", q: "請問保全人員簽了切結書就合法嗎？管委會如果將勤務外包給這家保全公司，會有連帶裁罰風險嗎？" },
+                5: { title: "包裹代收損壞", cat: "保全勤務與管理", desc: "住戶網購易碎物品，保全代收時未注意包裹外觀已有凹損，住戶領取後發現物品損壞，要求保全公司全額賠償。", q: "請問保全代收包裹的責任界線在哪裡？住戶有權要求保全公司全額賠償嗎？公司可以預扣保全薪水來賠嗎？" },
+                6: { title: "違停鎖車糾紛", cat: "停車場與車道", desc: "訪客車輛未經登記，逕自停在社區地下室他人專有車位。管委會指示保全將該車輛上鎖，並要求繳納1000元罰款才予開鎖。", q: "請問管委會指示保全鎖車的行為合法嗎？會不會觸犯刑法強制罪？正確的處理方式是什麼？" }
+            };
+            if(examples[type]) {
+                document.getElementById('case-title').value = examples[type].title;
+                document.getElementById('case-category').value = examples[type].cat;
+                document.getElementById('case-description').value = examples[type].desc;
+                document.getElementById('case-questions').value = examples[type].q;
+                window.showToast("範例已帶入", `已載入「${examples[type].title}」情境，請隨時修改內容。`, "success");
             }
-            window.showToast("範例已載入", "表單內容已自動填寫完畢，您可以直接點擊下方執行查證。", "success");
         };
 
         // ==========================================
-        // Firebase 註冊、登入與狀態管理 (含防呆優化)
+        // Firebase 註冊、登入與狀態管理
         // ==========================================
-        const getFriendlyError = (code) => {
+        const getFriendlyError = (error) => {
+            const code = error.code || 'unknown';
+            const msg = error.message || '';
             if(code === 'auth/invalid-credential') return "信箱或密碼錯誤。如果您尚未註冊，請先點擊下方『立即註冊』。";
             if(code === 'auth/email-already-in-use') return "此信箱已經註冊過，請直接登入或使用忘記密碼。";
-            return "發生錯誤 (" + code + ")，請稍後再試。";
+            if(code === 'auth/weak-password') return "密碼太弱，請至少輸入 6 位數密碼。";
+            if(code === 'auth/operation-not-allowed') return "Firebase 尚未啟用「電子郵件/密碼」登入功能，請至後台開啟。";
+            if(code === 'permission-denied') return "資料庫寫入權限不足 (Firebase Rules 阻擋)。";
+            
+            // 如果是其他未知錯誤，直接把完整原因印出來給老師看
+            return "錯誤代碼：" + code + " (" + msg + ")";
         };
 
+        // 註冊
         document.getElementById('register-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const email = document.getElementById('reg-email').value;
@@ -856,6 +842,7 @@
             const idType = document.getElementById('reg-identity').value;
             const community = document.getElementById('reg-community').value.trim();
 
+            window.isRegistering = true; // 標記正在註冊，避免 onAuthStateChanged 介入
             window.toggleLoader(true, "建立帳號中...");
             try {
                 const userCredential = await createUserWithEmailAndPassword(auth, email, pwd);
@@ -867,22 +854,25 @@
                     realName: name,
                     identityType: idType,
                     company: community,
-                    role: "member", 
-                    status: "active",
+                    role: "member", // 預設權限
+                    status: "active", // 預設啟用狀態
                     loginCount: 0, 
                     createdAt: serverTimestamp()
                 });
 
-                await signOut(auth); 
+                await signOut(auth); // 強制登出等待驗證
                 window.showToast("註冊成功，請前往收信", "已發送驗證信至您的信箱。請點擊信中連結後再回來登入。若未收到請檢查垃圾郵件匣。", "success");
                 document.getElementById('show-login-from-reg').click();
             } catch (error) {
-                window.showToast("註冊失敗", getFriendlyError(error.code), "error");
+                console.error("註冊詳細錯誤:", error);
+                window.showToast("註冊失敗", getFriendlyError(error), "error");
             } finally {
+                window.isRegistering = false; // 結束註冊流程
                 window.toggleLoader(false);
             }
         });
 
+        // 登入
         document.getElementById('login-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const email = document.getElementById('login-email').value;
@@ -891,7 +881,7 @@
             try {
                 const userCredential = await signInWithEmailAndPassword(auth, email, pwd);
                 
-                // 成功登入後，將資料庫中的 loginCount 加 1 (容錯處理，不影響主線登入)
+                // 成功登入後，將資料庫中的 loginCount 加 1
                 try {
                     await updateDoc(doc(db, "users", userCredential.user.uid), {
                         loginCount: increment(1),
@@ -902,11 +892,13 @@
                 }
                 
             } catch (error) {
-                window.showToast("登入失敗", getFriendlyError(error.code), "error");
-                window.toggleLoader(false); // 確保失敗時解除鎖罩
+                console.error("登入詳細錯誤:", error);
+                window.showToast("登入失敗", getFriendlyError(error), "error");
+                window.toggleLoader(false);
             }
         });
 
+        // 忘記密碼
         document.getElementById('forgot-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const email = document.getElementById('forgot-email').value;
@@ -916,7 +908,8 @@
                 window.showToast("已發送重設連結", "請前往您的信箱檢查密碼重設信件，包含垃圾信件匣。", "success");
                 document.getElementById('show-login-from-forgot').click();
             } catch (error) {
-                window.showToast("發送失敗", getFriendlyError(error.code), "error");
+                console.error("忘記密碼詳細錯誤:", error);
+                window.showToast("發送失敗", getFriendlyError(error), "error");
             } finally {
                 window.toggleLoader(false);
             }
@@ -927,6 +920,8 @@
         });
 
         onAuthStateChanged(auth, async (user) => {
+            if (window.isRegistering) return; // 若正在註冊中，則暫不處理狀態變化，避免提前強制登出
+
             const authGate = document.getElementById('auth-gate');
             const mainApp = document.getElementById('main-app');
             
@@ -1310,6 +1305,9 @@
         // 載入資料與初始渲染
         async function loadAdminUsers() {
             if(!auth.currentUser) return;
+            const tbody = document.getElementById('admin-users-tbody');
+            const emptyMsg = document.getElementById('admin-table-empty');
+            
             window.toggleLoader(true, "載入會員資料中...");
             try {
                 const querySnapshot = await getDocs(collection(db, "users"));
@@ -1333,7 +1331,28 @@
                 
                 applyAdminFilters();
             } catch(error) {
-                window.showToast("讀取失敗", "您無法讀取會員資料，請確認網路連線。", "error");
+                console.error("後台載入失敗:", error);
+                window.showToast("讀取失敗", "無法載入名單: " + error.message, "error");
+                
+                // 【終極除錯兵器】直接把 Firebase 拒絕的原因寫在畫面上
+                if(emptyMsg) emptyMsg.classList.add('hidden-view');
+                if(tbody) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="6" class="px-6 py-12 text-center bg-red-50 border-t border-red-200">
+                                <i class="fa-solid fa-triangle-exclamation text-4xl text-red-500 mb-3 block"></i>
+                                <h3 class="text-lg font-bold text-red-700 mb-1">無法讀取資料庫</h3>
+                                <p class="text-sm text-red-600 font-mono bg-white p-2 rounded border border-red-200 inline-block mb-3">${error.message}</p>
+                                <p class="text-sm text-slate-600 text-left max-w-lg mx-auto bg-white p-4 rounded-lg shadow-sm border border-slate-200">
+                                    <b class="text-slate-800">請嘗試以下 3 步來解除封鎖：</b><br>
+                                    1. <b>重整快取：</b>請在電腦鍵盤按下 <kbd class="bg-slate-200 px-1 rounded text-xs border border-slate-300">Ctrl</kbd> + <kbd class="bg-slate-200 px-1 rounded text-xs border border-slate-300">F5</kbd> 強制重新載入網頁。<br>
+                                    2. <b>刷新金鑰：</b>請點擊左下角的「登出系統」，然後 <b>重新登入</b> 您的帳號。<br>
+                                    3. <b>確認發布：</b>確認在 Firebase Rules 貼上規則後，有成功點擊橘色或藍色的「Publish (發布)」按鈕。
+                                </p>
+                            </td>
+                        </tr>
+                    `;
+                }
             } finally {
                 window.toggleLoader(false);
             }
